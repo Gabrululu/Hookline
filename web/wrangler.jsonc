@@ -7,5 +7,12 @@
 	"main": "src/server.ts",
 	"upload_source_maps": true,
 	"observability": { "enabled": true },
+	// Banker answers, per-player index and pending payouts (src/lib/banker/store.server.ts).
+	// No id: `wrangler deploy` provisions the namespace; `vite dev` keeps a local copy in .wrangler/state.
+	"kv_namespaces": [{ "binding": "BANKER" }],
+	// Per-IP limit for /api/banker/* (src/lib/server/runtime.server.ts). period: 10 or 60 s.
+	"ratelimits": [{ "name": "API_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }],
+	"vars": { "BANKER_MODEL": "claude-opus-5-5" },
 	// VITE_* variables are inlined at build time (from .env or the build environment).
+	// Secrets (wrangler secret put; locally in .dev.vars): ANTHROPIC_API_KEY, optional SEPOLIA_RPC_URL.
 }

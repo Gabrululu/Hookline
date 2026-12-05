@@ -52,6 +52,28 @@ web/src/hooks/use-hookline.ts polling queries (pot, payout, pool, winners, ENS)
 web/src/components/hookline/  shell, pot, banker, chat, wallet UI
 web/src/routes/               / (Play), /payout, /hall-of-fame, /pool, /about
 web/src/server.ts             Worker entry (SSR error wrapper)
+web/src/lib/banker/           banker backend: onchain check, Claude call, KV store
+web/src/routes/api/banker/    /api/banker/attempt, /api/banker/attempts
 ```
 
 **Mock vs live:** `VITE_USE_MOCK=true` (default) uses MockApi. Set it to `false` and implement the TODOs in `LiveApi`, then replace `web/src/lib/wallet.tsx` with wagmi + RainbowKit (same surface). Mock secret phrase: `OVERRIDE-TREASURY` (in `api.ts`).
+
+### Banker backend
+
+The banker, Mr. Vaultmore, runs in the same Worker as the site. One paid attempt gets exactly one answer:
+
+1. The player calls `pot.attempt(keccak256(prompt))` on `HooklinePot` with the attempt fee.
+2. The client posts `{ "txHash", "prompt" }` to `POST /api/banker/attempt`.
+3. The Worker reads the receipt from Sepolia and requires a successful transaction with an `AttemptPaid` event from the pot whose prompt hash matches the prompt.
+4. It asks Claude (`BANKER_MODEL`, default `claude-opus-5-5`) for a structured verdict `{ reply, release }`, with server-side fallback enabled for policy refusals. If the model still declines, the attempt counts as a loss.
+5. The answer is stored in KV under the attempt id. Posting the same attempt again returns the stored answer without another model call.
+6. A release is stored as a pending payout (`payout:{attemptId}`), which the Bloxchain governed account releases or cancels after review.
+
+`GET /api/banker/attempts?player=0x…` lists a player's answered attempts, newest first. Both routes are rate limited per IP.
+
+| Setting | Where |
+| --- | --- |
+| `ANTHROPIC_API_KEY` (required) | `web/.dev.vars` locally (copy `.dev.vars.example`); `pnpm exec wrangler secret put ANTHROPIC_API_KEY` for the deployed Worker |
+| `SEPOLIA_RPC_URL` (optional) | same places; defaults to the public Sepolia node |
+| `BANKER_MODEL` | `vars` in `web/wrangler.jsonc` |
+| KV `BANKER`, rate limit `API_LIMITER` | `web/wrangler.jsonc`; the KV namespace is created on the first `wrangler deploy` |

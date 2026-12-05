@@ -1,0 +1,5 @@
+# Server-side secrets for the Worker in local dev. Copy to .dev.vars (git-ignored).
+# In production set them with: pnpm exec wrangler secret put ANTHROPIC_API_KEY
+ANTHROPIC_API_KEY=
+# Optional: a Sepolia RPC for reading attempt receipts (defaults to the public node).
+SEPOLIA_RPC_URL=

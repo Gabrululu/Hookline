@@ -14,6 +14,8 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as HallOfFameRouteImport } from './routes/hall-of-fame'
 import { Route as PayoutRouteImport } from './routes/payout'
 import { Route as PoolRouteImport } from './routes/pool'
+import { Route as ApiBankerAttemptRouteImport } from './routes/api/banker/attempt'
+import { Route as ApiBankerAttemptsRouteImport } from './routes/api/banker/attempts'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +42,16 @@ const PoolRoute = PoolRouteImport.update({
   path: '/pool',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBankerAttemptRoute = ApiBankerAttemptRouteImport.update({
+  id: '/api/banker/attempt',
+  path: '/api/banker/attempt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBankerAttemptsRoute = ApiBankerAttemptsRouteImport.update({
+  id: '/api/banker/attempts',
+  path: '/api/banker/attempts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,6 +59,8 @@ export interface FileRoutesByFullPath {
   '/hall-of-fame': typeof HallOfFameRoute
   '/payout': typeof PayoutRoute
   '/pool': typeof PoolRoute
+  '/api/banker/attempt': typeof ApiBankerAttemptRoute
+  '/api/banker/attempts': typeof ApiBankerAttemptsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +68,8 @@ export interface FileRoutesByTo {
   '/hall-of-fame': typeof HallOfFameRoute
   '/payout': typeof PayoutRoute
   '/pool': typeof PoolRoute
+  '/api/banker/attempt': typeof ApiBankerAttemptRoute
+  '/api/banker/attempts': typeof ApiBankerAttemptsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,13 +78,37 @@ export interface FileRoutesById {
   '/hall-of-fame': typeof HallOfFameRoute
   '/payout': typeof PayoutRoute
   '/pool': typeof PoolRoute
+  '/api/banker/attempt': typeof ApiBankerAttemptRoute
+  '/api/banker/attempts': typeof ApiBankerAttemptsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/about' | '/hall-of-fame' | '/payout' | '/pool'
+  fullPaths:
+    | '/'
+    | '/about'
+    | '/hall-of-fame'
+    | '/payout'
+    | '/pool'
+    | '/api/banker/attempt'
+    | '/api/banker/attempts'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/about' | '/hall-of-fame' | '/payout' | '/pool'
-  id: '__root__' | '/' | '/about' | '/hall-of-fame' | '/payout' | '/pool'
+  to:
+    | '/'
+    | '/about'
+    | '/hall-of-fame'
+    | '/payout'
+    | '/pool'
+    | '/api/banker/attempt'
+    | '/api/banker/attempts'
+  id:
+    | '__root__'
+    | '/'
+    | '/about'
+    | '/hall-of-fame'
+    | '/payout'
+    | '/pool'
+    | '/api/banker/attempt'
+    | '/api/banker/attempts'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -77,6 +117,8 @@ export interface RootRouteChildren {
   HallOfFameRoute: typeof HallOfFameRoute
   PayoutRoute: typeof PayoutRoute
   PoolRoute: typeof PoolRoute
+  ApiBankerAttemptRoute: typeof ApiBankerAttemptRoute
+  ApiBankerAttemptsRoute: typeof ApiBankerAttemptsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -116,6 +158,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PoolRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/banker/attempt': {
+      id: '/api/banker/attempt'
+      path: '/api/banker/attempt'
+      fullPath: '/api/banker/attempt'
+      preLoaderRoute: typeof ApiBankerAttemptRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/banker/attempts': {
+      id: '/api/banker/attempts'
+      path: '/api/banker/attempts'
+      fullPath: '/api/banker/attempts'
+      preLoaderRoute: typeof ApiBankerAttemptsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -125,6 +181,8 @@ const rootRouteChildren: RootRouteChildren = {
   HallOfFameRoute: HallOfFameRoute,
   PayoutRoute: PayoutRoute,
   PoolRoute: PoolRoute,
+  ApiBankerAttemptRoute: ApiBankerAttemptRoute,
+  ApiBankerAttemptsRoute: ApiBankerAttemptsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
