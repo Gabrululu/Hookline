@@ -12,6 +12,7 @@ import { HttpError, handle, rateLimit, readJson } from "@/lib/server/runtime.ser
 import { askBanker } from "./model.server";
 import {
   getAttempt,
+  getLatestPayout,
   listPlayerAttempts,
   saveAttempt,
   savePayout,
@@ -74,6 +75,7 @@ export const handleAttemptPost = (request: Request) =>
       potWeiAtWin: await potBalanceWei(),
       status: "pending_review" as const,
       createdAt: record.at,
+      txHash,
     };
     await savePayout(payout);
     return { attempt: toPublic(record), payout };
@@ -85,4 +87,10 @@ export const handleAttemptsGet = (request: Request) =>
     const player = new URL(request.url).searchParams.get("player") ?? "";
     if (!isAddress(player)) throw new HttpError(400, "player must be an address");
     return { attempts: (await listPlayerAttempts(player)).map(toPublic) };
+  });
+
+export const handlePayoutGet = (request: Request) =>
+  handle(async () => {
+    await rateLimit(request, "banker-read");
+    return { payout: await getLatestPayout() };
   });

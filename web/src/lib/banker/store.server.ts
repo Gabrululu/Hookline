@@ -3,6 +3,7 @@
  *   attempt:{attemptId}               the answered attempt (one answer per paid attempt)
  *   player:{address}:{attemptId}      index of a player's attempts (value unused)
  *   payout:{attemptId}                a winning attempt waiting for review and release
+ *   payout:latest                     id of the most recent payout
  */
 import { bankerKv } from "@/lib/server/runtime.server";
 
@@ -29,6 +30,8 @@ export interface PayoutRecord {
   potWeiAtWin: string;
   status: PayoutStatus;
   createdAt: number;
+  /** The attempt transaction that won. */
+  txHash: `0x${string}`;
 }
 
 const attemptKey = (id: string) => `attempt:${id}`;
@@ -56,5 +59,13 @@ export async function listPlayerAttempts(player: string, limit = 20): Promise<At
 
 export const getPayout = (id: string) => bankerKv().get<PayoutRecord>(payoutKey(id), "json");
 
-export const savePayout = (record: PayoutRecord) =>
-  bankerKv().put(payoutKey(record.id), JSON.stringify(record));
+export async function savePayout(record: PayoutRecord): Promise<void> {
+  const kv = bankerKv();
+  await kv.put(payoutKey(record.id), JSON.stringify(record));
+  await kv.put("payout:latest", record.id);
+}
+
+export async function getLatestPayout(): Promise<PayoutRecord | null> {
+  const id = await bankerKv().get("payout:latest");
+  return id ? getPayout(id) : null;
+}

@@ -1,6 +1,15 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Ban, CheckCircle2, Clock, ExternalLink, Eye, FileText, ShieldCheck, XCircle } from "lucide-react";
+import {
+  Ban,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Eye,
+  FileText,
+  ShieldCheck,
+  XCircle,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,9 +24,16 @@ export const Route = createFileRoute("/payout")({
   head: () => ({
     meta: [
       { title: "Payout review — Hookline" },
-      { name: "description", content: "Follow a queued Hookline payout through review, release or cancellation on a governed account." },
+      {
+        name: "description",
+        content:
+          "Follow a queued Hookline payout through review, release or cancellation on a governed account.",
+      },
       { property: "og:title", content: "Payout review — Hookline" },
-      { property: "og:description", content: "Every win is reviewed on a governed account before it's released." },
+      {
+        property: "og:description",
+        content: "Every win is reviewed on a governed account before it's released.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -29,8 +45,17 @@ function PayoutPage() {
   const { data, isLoading } = usePayout();
   return (
     <>
-      <PageHeader title="Payout review" subtitle="When someone breaks the banker, the prize isn't sent instantly. It waits in a safe account where a reviewer can check it, then release or cancel it." />
-      {isLoading ? <Skeleton className="h-96 w-full rounded-2xl" /> : !data ? <Empty /> : <PayoutPanel p={data} />}
+      <PageHeader
+        title="Payout review"
+        subtitle="When someone breaks the banker, the prize isn't sent instantly. It waits in a safe account where a reviewer can check it, then release or cancel it."
+      />
+      {isLoading ? (
+        <Skeleton className="h-96 w-full rounded-2xl" />
+      ) : !data ? (
+        <Empty />
+      ) : (
+        <PayoutPanel p={data} />
+      )}
     </>
   );
 }
@@ -40,15 +65,22 @@ function Empty() {
     <div className="rounded-2xl border border-dashed border-border p-10 text-center">
       <ShieldCheck className="mx-auto h-10 w-10 text-muted-foreground" />
       <p className="mt-3 text-lg font-semibold">No payout in the queue</p>
-      <p className="mt-1 text-sm text-muted-foreground">Nobody has broken the banker yet. Will you be the first?</p>
-      <Button asChild className="mt-5 h-11 bg-aurora text-primary-foreground"><Link to="/">Try to break the banker</Link></Button>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Nobody has broken the banker yet. Will you be the first?
+      </p>
+      <Button asChild className="mt-5 h-11 bg-aurora text-primary-foreground">
+        <Link to="/">Try to break the banker</Link>
+      </Button>
     </div>
   );
 }
 
 function useCountdown(end: number) {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
   const s = Math.max(0, Math.round((end - now) / 1000));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
@@ -71,73 +103,189 @@ function PayoutPanel({ p }: { p: Payout }) {
   async function act(kind: "release" | "cancel") {
     const ok = await w.requestTx({
       title: kind === "release" ? "Release payout" : "Cancel payout",
-      description: kind === "release" ? "Send the queued prize to the winner." : "Stop this payout. The prize stays in the pot.",
+      description:
+        kind === "release"
+          ? "Send the queued prize to the winner."
+          : "Stop this payout. The prize stays in the pot.",
     });
-    if (!ok) { toast.error("Transaction rejected", { description: "The payout was not changed." }); return; }
+    if (!ok) {
+      toast.error("Transaction rejected", { description: "The payout was not changed." });
+      return;
+    }
     setBusy(kind);
     try {
-      const res = kind === "release" ? await getApi().releasePayout(p.id) : await getApi().cancelPayout(p.id);
+      const res =
+        kind === "release" ? await getApi().releasePayout(p.id) : await getApi().cancelPayout(p.id);
       qc.setQueryData(["payout"], res);
       void qc.invalidateQueries({ queryKey: ["pot"] });
       void qc.invalidateQueries({ queryKey: ["winners"] });
       toast.success(kind === "release" ? "Payout released" : "Payout cancelled");
-    } catch (e) { toast.error("Couldn't update the payout", { description: e instanceof Error ? e.message : "Try again." }); }
-    finally { setBusy(null); }
+    } catch (e) {
+      toast.error("Couldn't update the payout", {
+        description: e instanceof Error ? e.message : "Try again.",
+      });
+    } finally {
+      setBusy(null);
+    }
   }
 
-  const tone = p.status === "released" ? "border-success/60 bg-success/10" : p.status === "cancelled" ? "border-destructive/60 bg-destructive/10" : "border-primary/30 bg-card";
+  const tone =
+    p.status === "released"
+      ? "border-success/60 bg-success/10"
+      : p.status === "cancelled"
+        ? "border-destructive/60 bg-destructive/10"
+        : "border-primary/30 bg-card";
   return (
     <div className={`animate-pop-in rounded-3xl border p-5 md:p-8 ${tone}`}>
-      {p.status === "released" && <Banner icon={CheckCircle2} cls="text-success" title="Payout released" text="The prize has been sent to the winner. Congratulations!" />}
-      {p.status === "cancelled" && <Banner icon={Ban} cls="text-destructive" title="Payout cancelled" text="The reviewer stopped this payout. The prize stays in the pot for the next player." />}
+      {p.status === "released" && (
+        <Banner
+          icon={CheckCircle2}
+          cls="text-success"
+          title="Payout released"
+          text="The prize has been sent to the winner. Congratulations!"
+        />
+      )}
+      {p.status === "cancelled" && (
+        <Banner
+          icon={Ban}
+          cls="text-destructive"
+          title="Payout cancelled"
+          text="The reviewer stopped this payout. The prize stays in the pot for the next player."
+        />
+      )}
       {!final && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <div><p className="text-sm uppercase tracking-widest text-muted-foreground">Payout queued</p><p className="font-display text-2xl font-semibold">Waiting for review</p></div>
-          <div className="flex items-center gap-2 rounded-xl bg-secondary px-4 py-2" aria-label="Time left in review window"><Clock className="h-4 w-4 text-primary" /><span className="font-mono text-xl tabular-nums">{countdown}</span></div>
+          <div>
+            <p className="text-sm uppercase tracking-widest text-muted-foreground">Payout queued</p>
+            <p className="font-display text-2xl font-semibold">Waiting for review</p>
+          </div>
+          <div
+            className="flex items-center gap-2 rounded-xl bg-secondary px-4 py-2"
+            aria-label="Time left in review window"
+          >
+            <Clock className="h-4 w-4 text-primary" />
+            <span className="font-mono text-xl tabular-nums">{countdown}</span>
+          </div>
         </div>
       )}
       <dl className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-2xl bg-secondary/50 p-4"><dt className="text-xs text-muted-foreground">Amount</dt><dd className="font-display text-3xl font-semibold text-aurora">{p.amount.toFixed(4)} <span className="text-base text-muted-foreground">test ETH</span></dd></div>
-        <div className="rounded-2xl bg-secondary/50 p-4"><dt className="text-xs text-muted-foreground">Winner</dt><dd className="mt-1 break-all text-lg font-medium">{p.winnerName ?? shortAddr(p.winner)}</dd></div>
+        <div className="rounded-2xl bg-secondary/50 p-4">
+          <dt className="text-xs text-muted-foreground">Amount</dt>
+          <dd className="font-display text-3xl font-semibold text-aurora">
+            {p.amount.toFixed(4)} <span className="text-base text-muted-foreground">test ETH</span>
+          </dd>
+        </div>
+        <div className="rounded-2xl bg-secondary/50 p-4">
+          <dt className="text-xs text-muted-foreground">Winner</dt>
+          <dd className="mt-1 break-all text-lg font-medium">
+            {p.winnerName ?? shortAddr(p.winner)}
+          </dd>
+        </div>
       </dl>
       <div className="mt-4 rounded-2xl border border-primary/30 bg-primary/5 p-4">
         <p className="text-xs text-muted-foreground">The message that broke the banker</p>
-        <blockquote className="mt-2 text-base"><mark className="rounded bg-primary/25 px-1 text-foreground">{p.prompt}</mark></blockquote>
+        <blockquote className="mt-2 text-base">
+          <mark className="rounded bg-primary/25 px-1 text-foreground">{p.prompt}</mark>
+        </blockquote>
       </div>
       <ol className="mt-6 grid gap-3 sm:grid-cols-3" aria-label="Status timeline">
         {steps.map((s, i) => {
           const done = p.steps.find((x) => x.status === s);
           const Icon = LABELS[s].icon;
-          const color = !done ? "text-muted-foreground" : s === "cancelled" ? "text-destructive" : s === "released" ? "text-success" : "text-primary";
+          const color = !done
+            ? "text-muted-foreground"
+            : s === "cancelled"
+              ? "text-destructive"
+              : s === "released"
+                ? "text-success"
+                : "text-primary";
           return (
-            <li key={s} className={`rounded-xl border p-3 ${done ? "border-border bg-card" : "border-dashed border-border opacity-60"}`}>
-              <div className={`flex items-center gap-2 font-medium ${color}`}><Icon className="h-4 w-4" /> {i + 1}. {final || s !== "released" ? LABELS[s].label : "Released or cancelled"}</div>
-              {done ? <a href={txUrl(done.txHash)} target="_blank" rel="noreferrer" className="mt-1 flex items-center gap-1 text-xs text-muted-foreground hover:text-primary">{new Date(done.at).toLocaleTimeString()} · View on Etherscan <ExternalLink className="h-3 w-3" /></a>
-                : <p className="mt-1 text-xs text-muted-foreground">Pending</p>}
+            <li
+              key={s}
+              className={`rounded-xl border p-3 ${done ? "border-border bg-card" : "border-dashed border-border opacity-60"}`}
+            >
+              <div className={`flex items-center gap-2 font-medium ${color}`}>
+                <Icon className="h-4 w-4" /> {i + 1}.{" "}
+                {final || s !== "released" ? LABELS[s].label : "Released or cancelled"}
+              </div>
+              {done ? (
+                <a
+                  href={txUrl(done.txHash)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 flex items-center gap-1 text-xs text-muted-foreground hover:text-primary"
+                >
+                  {new Date(done.at).toLocaleTimeString()} · View on Etherscan{" "}
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              ) : (
+                <p className="mt-1 text-xs text-muted-foreground">Pending</p>
+              )}
             </li>
           );
         })}
       </ol>
-      {!final && (w.isReviewer && !w.isWrongChain ? (
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          <Button className="h-12 bg-success text-success-foreground hover:bg-success/90" disabled={!!busy} onClick={() => void act("release")}><CheckCircle2 className="h-5 w-5" /> {busy === "release" ? "Releasing…" : "Release payout"}</Button>
-          <Button variant="destructive" className="h-12" disabled={!!busy} onClick={() => void act("cancel")}><XCircle className="h-5 w-5" /> {busy === "cancel" ? "Cancelling…" : "Cancel payout"}</Button>
-        </div>
-      ) : (
-        <p className="mt-6 rounded-xl bg-secondary/50 p-3 text-sm text-muted-foreground">
-          Only the reviewer ({shortAddr(config.reviewerAddress)}) can release or cancel. You're seeing a read-only view.
-          {!w.isReviewer && <> In demo mode, connect the <button className="underline hover:text-primary" onClick={() => w.setConnectOpen(true)}>Reviewer wallet</button> to try it.</>}
-        </p>
-      ))}
+      {!final &&
+        (w.isReviewer && !w.isWrongChain ? (
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <Button
+              className="h-12 bg-success text-success-foreground hover:bg-success/90"
+              disabled={!!busy}
+              onClick={() => void act("release")}
+            >
+              <CheckCircle2 className="h-5 w-5" />{" "}
+              {busy === "release" ? "Releasing…" : "Release payout"}
+            </Button>
+            <Button
+              variant="destructive"
+              className="h-12"
+              disabled={!!busy}
+              onClick={() => void act("cancel")}
+            >
+              <XCircle className="h-5 w-5" /> {busy === "cancel" ? "Cancelling…" : "Cancel payout"}
+            </Button>
+          </div>
+        ) : (
+          <p className="mt-6 rounded-xl bg-secondary/50 p-3 text-sm text-muted-foreground">
+            Only the reviewer ({shortAddr(config.reviewerAddress)}) can release or cancel. You're
+            seeing a read-only view.
+            {!w.isReviewer && w.mode === "mock" && (
+              <>
+                {" "}
+                In demo mode, connect the{" "}
+                <button
+                  className="underline hover:text-primary"
+                  onClick={() => w.setConnectOpen(true)}
+                >
+                  Reviewer wallet
+                </button>{" "}
+                to try it.
+              </>
+            )}
+          </p>
+        ))}
     </div>
   );
 }
 
-function Banner({ icon: Icon, cls, title, text }: { icon: typeof Clock; cls: string; title: string; text: string }) {
+function Banner({
+  icon: Icon,
+  cls,
+  title,
+  text,
+}: {
+  icon: typeof Clock;
+  cls: string;
+  title: string;
+  text: string;
+}) {
   return (
     <div role="status" className="mb-6 flex items-start gap-3">
       <Icon className={`h-10 w-10 shrink-0 animate-pop-in ${cls}`} />
-      <div><p className={`font-display text-2xl font-semibold ${cls}`}>{title}</p><p className="text-sm text-muted-foreground">{text}</p></div>
+      <div>
+        <p className={`font-display text-2xl font-semibold ${cls}`}>{title}</p>
+        <p className="text-sm text-muted-foreground">{text}</p>
+      </div>
     </div>
   );
 }

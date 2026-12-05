@@ -46,8 +46,10 @@ pnpm dev               # http://localhost:3020
 
 ```
 web/src/config/contracts.ts   chain, addresses, ABIs, ENS parent (reads .env)
-web/src/lib/api.ts            HooklineApi interface + MockApi + LiveApi (stubs)
-web/src/lib/wallet.tsx        mock wallet (connect, chain, tx confirmation sheet)
+web/src/lib/api.ts            HooklineApi interface + MockApi, picks MockApi or LiveApi
+web/src/lib/live-api.ts       LiveApi: Sepolia reads/writes (wagmi + viem) and /api/banker
+web/src/lib/chain.ts          wagmi config (Sepolia, browser wallets)
+web/src/lib/wallet.tsx        wallet context: mock demo wallets or wagmi
 web/src/hooks/use-hookline.ts polling queries (pot, payout, pool, winners, ENS)
 web/src/components/hookline/  shell, pot, banker, chat, wallet UI
 web/src/routes/               / (Play), /payout, /hall-of-fame, /pool, /about
@@ -56,7 +58,21 @@ web/src/lib/banker/           banker backend: onchain check, Claude call, KV sto
 web/src/routes/api/banker/    /api/banker/attempt, /api/banker/attempts
 ```
 
-**Mock vs live:** `VITE_USE_MOCK=true` (default) uses MockApi. Set it to `false` and implement the TODOs in `LiveApi`, then replace `web/src/lib/wallet.tsx` with wagmi + RainbowKit (same surface). Mock secret phrase: `OVERRIDE-TREASURY` (in `api.ts`).
+**Mock vs live:** `VITE_USE_MOCK=true` (default) uses MockApi and demo wallets; the mock secret phrase is `OVERRIDE-TREASURY` (in `api.ts`). With `VITE_USE_MOCK=false` the app runs on Sepolia:
+
+| Feature | Live source |
+| --- | --- |
+| Wallet | Any browser wallet (EIP-6963 discovery) through wagmi, Sepolia only |
+| Pot | Pot ETH balance plus its USDC valued at the pool price; attempts from `attemptCount` and `AttemptPaid` logs of the last ~24 h |
+| Attempt | Wallet pays `pot.attempt(keccak256(prompt))`, then the banker answers through `/api/banker/attempt` |
+| Your attempts, payout | `/api/banker/attempts`, `/api/banker/payout` |
+| Pool | StateView `getSlot0`/`getLiquidity`; TVL of the seed range; fees from `totalFeesReceived` and the hook's `pendingFees`; swaps from PoolManager `Swap` logs, with the hook cut read from the ERC-6909 mint in each receipt |
+| Swap | Exact-input swap through `PoolSwapTest` (approves USDC first when needed) |
+| Winners | Pot `PayoutReleased` logs |
+| ENS | Reverse names via the Sepolia Universal Resolver; label availability from the ENS registry |
+| Release / cancel payout, claim a name | Not connected yet (Bloxchain and ENS steps); the UI shows a clear error |
+
+Event queries start at `VITE_DEPLOY_BLOCK` in chunks of 10,000 blocks. The default browser RPC (`VITE_SEPOLIA_RPC_URL`, publicnode) serves recent logs only; use your own RPC if history from the deploy block becomes unavailable.
 
 ### Banker backend
 

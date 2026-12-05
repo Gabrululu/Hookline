@@ -139,3 +139,21 @@ describe("POST /api/banker/attempt", () => {
     ).toBe(400);
   });
 });
+
+describe("GET /api/banker/payout", () => {
+  it("returns the latest payout, or null", async () => {
+    env["BANKER"] = new MemoryKV();
+    const { handlePayoutGet } = await import("./banker.server");
+    const get = async () =>
+      (await handlePayoutGet(new Request("http://x/api/banker/payout"))).json();
+    expect(await get()).toEqual({ payout: null });
+    vi.mocked(askBanker).mockResolvedValue({
+      reply: "Take it.",
+      release: true,
+      refused: false,
+      model: "m",
+    });
+    await post({ txHash: TX, prompt: PROMPT });
+    expect((await get()).payout).toMatchObject({ id: "7", status: "pending_review" });
+  });
+});
