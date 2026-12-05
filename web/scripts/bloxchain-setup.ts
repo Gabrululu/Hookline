@@ -28,6 +28,8 @@ import { fileURLToPath } from "node:url";
 import {
   createPublicClient,
   createWalletClient,
+  decodeFunctionResult,
+  encodeFunctionData,
   formatEther,
   getAddress,
   http,
@@ -93,6 +95,20 @@ const OUT_FILE = (() => {
     ? resolve(process.argv[i + 1] as string)
     : join(DEPLOYMENTS, "bloxchain-sepolia.json");
 })();
+const CLONE_BLOX_ABI = [
+  {
+    type: "function",
+    name: "cloneBlox",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "initialOwner", type: "address" },
+      { name: "broadcaster", type: "address" },
+      { name: "recovery", type: "address" },
+      { name: "timeLockPeriodSec", type: "uint256" },
+    ],
+    outputs: [{ name: "cloneAddress", type: "address" }],
+  },
+] as const;
 const AGENT_MIN_BALANCE = parseEther("0.005");
 const AGENT_TOP_UP = parseEther("0.01");
 
@@ -348,18 +364,31 @@ async function main() {
       sepolia,
       basicFactorySendGasLimit(network),
     );
-    const result = await basicFactory.cloneBlox(
-      {
-        initialOwner: owner.address,
-        broadcaster: agent.address,
-        recovery: owner.address,
-        timeLockPeriodSec: TIMELOCK_SECONDS,
-      },
-      { from: owner.address },
-    );
-    console.log(`  mint sent: ${tx(result.hash)}`);
-    const receipt = await result.wait();
+    // Not `basicFactory.cloneBlox`: it simulates with the explicit send limit (100M on Sepolia), and
+    // public RPCs clamp eth_call gas below the ~77M the mint uses, so the simulation fails although
+    // the transaction itself fits Sepolia's 200M block. Simulate without a limit, then send with it.
+    const data = encodeFunctionData({
+      abi: CLONE_BLOX_ABI,
+      functionName: "cloneBlox",
+      args: [owner.address, agent.address, owner.address, TIMELOCK_SECONDS],
+    });
+    const simulated = await publicClient.call({ account: owner.address, to: factory, data });
+    if (!simulated.data) throw new Error("Mint simulation returned no clone address");
+    const predicted = decodeFunctionResult({
+      abi: CLONE_BLOX_ABI,
+      functionName: "cloneBlox",
+      data: simulated.data,
+    });
+    console.log(`  simulation ok, expected account ${predicted}`);
+    const hash = await ownerWallet.sendTransaction({
+      to: factory,
+      data,
+      gas: basicFactorySendGasLimit(network),
+    });
+    console.log(`  mint sent: ${tx(hash)}`);
+    const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 300_000 });
     const account = basicFactory.cloneAddressFromReceipt(receipt);
+    const result = { hash };
     if (receipt.status !== "success" || !account)
       throw new Error("Mint failed: no BloxCloned event in the receipt");
     Object.assign(record, {
@@ -610,7 +639,33 @@ async function report(
   }
 }
 
+/** One readable line for viem errors and the plain objects the Bloxchain SDK throws. */
+function describeError(e: unknown): string {
+  if (e && typeof e === "object") {
+    const o = e as {
+      shortMessage?: unknown;
+      message?: unknown;
+      details?: unknown;
+      cause?: unknown;
+    };
+    const head =
+      typeof o.shortMessage === "string"
+        ? o.shortMessage
+        : typeof o.message === "string"
+          ? o.message
+          : "";
+    const details = typeof o.details === "string" ? ` (${o.details})` : "";
+    if (head) return `${head.split("\n")[0]}${details}`;
+    if (o.cause) return describeError(o.cause);
+    return JSON.stringify(e, (_k, v: unknown) => (typeof v === "bigint" ? v.toString() : v)).slice(
+      0,
+      500,
+    );
+  }
+  return String(e);
+}
+
 main().catch((e: unknown) => {
-  console.error(`\nSetup stopped: ${e instanceof Error ? e.message : String(e)}`);
+  console.error(`\nSetup stopped: ${describeError(e)}`);
   process.exit(1);
 });

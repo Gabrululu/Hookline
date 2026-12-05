@@ -1,0 +1,27 @@
+{
+  "chainId": 11155111,
+  "transactions": {
+    "mint": "0xbd45727e2e181256bbb52119e57ccab03f9f96e6d16de2134c205bd44e8f02e8",
+    "guardBatch": "0xf6c4b19a792b690dda6ad9d7c53eb8472badd289a55addaf51153c5be26f3e28",
+    "roleBatch": "0x900c73e7b61f5db14c43ff6288e9e629a023c915b7ee698678a93b6f78791c4e",
+    "setGovernor": "0x99e175f2696c11ce54b87de359a465f86aac0cd64f4eff011fadde1ba0fda559"
+  },
+  "account": "0x796Ed6a5987d8bb7a6AC5Cd94C0Eb7A432fa9675",
+  "factory": "0xd0B7fb73518a6F02A06213c909EcB9F410C48Da8",
+  "owner": "0x3B0eB4BD67d7243a4DBe684e9c922D9c3919AFbf",
+  "broadcaster": "0x26eEc9aF9A9BB28fB2fA6913f1862c97aFf28bA5",
+  "recovery": "0x3B0eB4BD67d7243a4DBe684e9c922D9c3919AFbf",
+  "pot": "0x8620D659E3706fc7f8958DA7dAC6721AA9957ca9",
+  "timeLockSeconds": "86400",
+  "updatedAt": "2026-12-05T07:35:53.204Z",
+  "reviewer": "0xB6E9874752Ad5370B42aA4be6593a1c86D15A82e",
+  "roles": {
+    "HOOKLINE_BANKER": "0x10499ec8b318f7e45b119ac18232bc6776f95a5fd4106bde6d269b27d0e7a784",
+    "HOOKLINE_REVIEWER": "0x8494bee76574f7fca305aaa899cfcad8d2f42995327e9725c669232c2a3baeae"
+  },
+  "release": {
+    "signature": "release(uint256,uint256,address[])",
+    "selector": "0x1fcfabb6",
+    "operationName": "HOOKLINE_PAYOUT"
+  }
+}
