@@ -2,8 +2,10 @@
  * Live data layer (VITE_USE_MOCK=false): reads Sepolia through wagmi/viem, sends transactions from the
  * connected browser wallet, and talks to the banker through /api/banker/*.
  *
- * Not live yet (they throw a clear error): releasing or cancelling a payout (Bloxchain account) and
- * claiming a winner name (ENS subnames).
+ * Payout review: the reviewer's wallet signs an EIP-712 approval or cancellation, and the server's banker
+ * agent relays it to the Bloxchain governed account, which checks the signer's role on chain.
+ *
+ * Not live yet (throws a clear error): claiming a winner name (ENS subnames).
  */
 import {
   erc20Abi,
@@ -26,6 +28,8 @@ import {
   getEnsName,
   getPublicClient,
   readContract,
+  signMessage,
+  signTypedData,
   waitForTransactionReceipt,
   writeContract,
 } from "wagmi/actions";
@@ -110,10 +114,19 @@ type ServerPayout = {
   winner: string;
   prompt: string;
   potWeiAtWin: string;
-  status: "pending_review" | "released" | "cancelled";
+  status: "pending_review" | "released" | "cancelled" | "failed";
   createdAt: number;
   txHash?: string;
+  blox?: { txId: string; requestHash: string; releaseTime: number };
+  bloxError?: string;
+  reviewHash?: string;
+  reviewedAt?: number;
+  fake?: boolean;
 };
+
+/** Must match `demoFakeMessage` in src/lib/banker/banker.server.ts. */
+const demoFakeMessage = (attemptId: string) =>
+  `Hookline demo: propose a fake payout for losing attempt #${attemptId}`;
 
 /** Pool price as USDC per ETH, from sqrtPriceX96 (token1 raw per token0 raw). */
 const usdcPerEth = (sqrtPriceX96: bigint) => {
@@ -146,8 +159,10 @@ export class LiveApi implements HooklineApi {
   }
 
   private async toPayout(p: ServerPayout): Promise<Payout> {
-    const status: PayoutStatus = p.status === "pending_review" ? "review" : p.status;
+    const status: PayoutStatus =
+      p.status === "pending_review" ? "review" : p.status === "failed" ? "cancelled" : p.status;
     const name = await this.resolveName(p.winner);
+    const requestHash = p.blox?.requestHash ?? p.txHash ?? "";
     return {
       id: p.id,
       amount: Number(formatEther(BigInt(p.potWeiAtWin))),
@@ -157,9 +172,14 @@ export class LiveApi implements HooklineApi {
       status,
       steps: [
         { status: "proposed", at: p.createdAt, txHash: p.txHash ?? "" },
-        { status: "review", at: p.createdAt, txHash: p.txHash ?? "" },
+        ...(p.blox ? [{ status: "review" as const, at: p.createdAt, txHash: requestHash }] : []),
+        ...(status === "released" || status === "cancelled"
+          ? [{ status, at: p.reviewedAt ?? Date.now(), txHash: p.reviewHash ?? requestHash }]
+          : []),
       ],
-      reviewEndsAt: p.createdAt + config.reviewWindowSeconds * 1000,
+      reviewEndsAt: p.blox?.releaseTime ?? p.createdAt + config.reviewWindowSeconds * 1000,
+      ...(p.fake ? { fake: true } : {}),
+      ...(p.bloxError ? { note: p.bloxError } : {}),
     };
   }
 
@@ -266,19 +286,50 @@ export class LiveApi implements HooklineApi {
     return payout ? this.toPayout(payout) : null;
   }
 
-  releasePayout(): Promise<Payout> {
-    return Promise.reject(
-      new Error(
-        "Payouts are released by the Bloxchain governed account, which is not connected yet.",
-      ),
+  /** Reviewer signs the approve/cancel meta-transaction; the server relays it to the governed account. */
+  private async review(id: string, action: "approve" | "cancel"): Promise<Payout> {
+    const reviewer = requireAccount(getAccount(wagmiConfig).address ?? "");
+    const { typedData } = await api<{ typedData: Parameters<typeof signTypedData>[1] }>(
+      "/api/banker/review",
+      { method: "POST", body: JSON.stringify({ id, action, reviewer }) },
     );
+    let signature: Hex;
+    try {
+      signature = await signTypedData(wagmiConfig, { ...typedData, account: reviewer });
+    } catch (e) {
+      throw friendly(e);
+    }
+    const { payout } = await api<{ payout: ServerPayout }>("/api/banker/submit-review", {
+      method: "POST",
+      body: JSON.stringify({ id, action, signature }),
+    });
+    return this.toPayout(payout);
   }
-  cancelPayout(): Promise<Payout> {
-    return Promise.reject(
-      new Error(
-        "Payouts are cancelled by the Bloxchain governed account, which is not connected yet.",
-      ),
-    );
+
+  releasePayout(id: string) {
+    return this.review(id, "approve");
+  }
+  cancelPayout(id: string) {
+    return this.review(id, "cancel");
+  }
+
+  /** Demo (reviewer only): the banker agent proposes a payout for a losing attempt, to be cancelled. */
+  async proposeFakePayout(attemptId: string): Promise<Payout> {
+    const reviewer = requireAccount(getAccount(wagmiConfig).address ?? "");
+    let signature: Hex;
+    try {
+      signature = await signMessage(wagmiConfig, {
+        account: reviewer,
+        message: demoFakeMessage(attemptId),
+      });
+    } catch (e) {
+      throw friendly(e);
+    }
+    const { payout } = await api<{ payout: ServerPayout }>("/api/banker/demo-fake-payout", {
+      method: "POST",
+      body: JSON.stringify({ attemptId, signature }),
+    });
+    return this.toPayout(payout);
   }
 
   async getWinners(): Promise<Winner[]> {

@@ -3,3 +3,6 @@
 ANTHROPIC_API_KEY=
 # Optional: a Sepolia RPC for reading attempt receipts (defaults to the public node).
 SEPOLIA_RPC_URL=
+# Banker agent key: the BROADCASTER of the Bloxchain account (requests and relays payouts, cannot approve).
+# A fresh key from `cast wallet new`, funded with a little Sepolia ETH. Production: wrangler secret put.
+BANKER_AGENT_PRIVATE_KEY=

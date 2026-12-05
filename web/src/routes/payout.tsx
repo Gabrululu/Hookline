@@ -15,8 +15,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/hookline/AppShell";
-import { config, shortAddr, txUrl } from "@/config/contracts";
+import { addressUrl, config, shortAddr, txUrl } from "@/config/contracts";
 import { getApi, type Payout, type PayoutStatus } from "@/lib/api";
+import { Input } from "@/components/ui/input";
 import { useWallet } from "@/lib/wallet";
 import { usePayout } from "@/hooks/use-hookline";
 
@@ -56,6 +57,7 @@ function PayoutPage() {
       ) : (
         <PayoutPanel p={data} />
       )}
+      <FakePayoutDemo />
     </>
   );
 }
@@ -82,7 +84,9 @@ function useCountdown(end: number) {
     return () => clearInterval(t);
   }, []);
   const s = Math.max(0, Math.round((end - now) / 1000));
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const mmss = `${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${mmss}` : mmss;
 }
 
 const LABELS: Record<PayoutStatus, { label: string; icon: typeof Clock }> = {
@@ -152,6 +156,17 @@ function PayoutPanel({ p }: { p: Payout }) {
           title="Payout cancelled"
           text="The reviewer stopped this payout. The prize stays in the pot for the next player."
         />
+      )}
+      {p.fake && (
+        <p className="mb-4 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm">
+          Demo: this payout was proposed for a <strong>losing</strong> attempt. The reviewer should
+          cancel it; the governed account refuses to execute it without the reviewer's approval.
+        </p>
+      )}
+      {p.note && (
+        <p className="mb-4 rounded-xl bg-secondary/50 p-3 text-sm text-muted-foreground">
+          {p.note}
+        </p>
       )}
       {!final && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -249,6 +264,21 @@ function PayoutPanel({ p }: { p: Payout }) {
           <p className="mt-6 rounded-xl bg-secondary/50 p-3 text-sm text-muted-foreground">
             Only the reviewer ({shortAddr(config.reviewerAddress)}) can release or cancel. You're
             seeing a read-only view.
+            {w.mode === "live" && (
+              <>
+                {" "}
+                The payout waits behind a one-day time lock on the{" "}
+                <a
+                  className="underline hover:text-primary"
+                  href={addressUrl(config.bloxchainAccount)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Bloxchain account
+                </a>
+                ; the reviewer can approve it sooner by signature.
+              </>
+            )}
             {!w.isReviewer && w.mode === "mock" && (
               <>
                 {" "}
@@ -287,5 +317,66 @@ function Banner({
         <p className="text-sm text-muted-foreground">{text}</p>
       </div>
     </div>
+  );
+}
+
+/**
+ * Reviewer-only demo of a rejected action: the banker agent proposes a payout for a losing attempt.
+ * The reviewer then cancels it, and the governed account will not execute it.
+ */
+function FakePayoutDemo() {
+  const w = useWallet();
+  const qc = useQueryClient();
+  const [attemptId, setAttemptId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const api = getApi();
+  if (w.mode !== "live" || !w.isReviewer || w.isWrongChain || !("proposeFakePayout" in api))
+    return null;
+  const propose = api.proposeFakePayout as (id: string) => Promise<Payout>;
+
+  async function submit() {
+    setBusy(true);
+    try {
+      const res = await propose.call(api, attemptId.trim());
+      qc.setQueryData(["payout"], res);
+      toast.success("Fake payout proposed", { description: "Now cancel it as the reviewer." });
+      setAttemptId("");
+    } catch (e) {
+      toast.error("Couldn't propose the fake payout", {
+        description: e instanceof Error ? e.message : "Try again.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details className="mt-6 rounded-2xl border border-dashed border-border p-4 text-sm">
+      <summary className="cursor-pointer font-medium">Demo: propose a fake payout</summary>
+      <p className="mt-2 text-muted-foreground">
+        Ask the banker agent to request a payout for a losing attempt. You sign a message to prove
+        you are the reviewer; the request then waits on the governed account for you to cancel it.
+      </p>
+      <form
+        className="mt-3 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <Input
+          inputMode="numeric"
+          pattern="[0-9]+"
+          placeholder="Losing attempt #"
+          value={attemptId}
+          onChange={(e) => setAttemptId(e.target.value)}
+          aria-label="Losing attempt number"
+          required
+        />
+        <Button type="submit" variant="outline" disabled={busy}>
+          {busy ? "Proposing…" : "Propose"}
+        </Button>
+      </form>
+    </details>
   );
 }

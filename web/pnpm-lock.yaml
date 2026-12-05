@@ -16,6 +16,12 @@ importers:
       '@anthropic-ai/sdk':
         specifier: ^1.17.0
         version: 1.17.0(zod@4.6.7)
+      '@bloxchain/contracts':
+        specifier: 2.0.0
+        version: 2.0.0
+      '@bloxchain/sdk':
+        specifier: 2.0.2
+        version: 2.0.2(@bloxchain/contracts@2.0.0)(viem@2.58.10(typescript@5.9.3)(zod@4.6.7))
       '@hookform/resolvers':
         specifier: ^5.2.2
         version: 5.9.2(@standard-schema/spec@1.1.0)(react-hook-form@7.92.0(@types/react@19.3.3)(react@19.3.1))(zod@4.6.7)
@@ -350,6 +356,20 @@ packages:
   '@babel/types@7.29.17':
     resolution: {integrity: sha512-kzo3lZUbI0gARA4QvhmOTH/aws2SrZ880ECQRIjPPSrdfBM0bZCkj1U7UN2fB0GNeXayqCiLVXa2+1jAhn377Q==}
     engines: {node: '>=6.9.0'}
+
+  '@bloxchain/contracts@2.0.0':
+    resolution: {integrity: sha512-aI80Y5EgC7Jd9VZl24eoAIie9TFXOCu91/2vvAxYp083CBpjbKh27Gka2eSMxfG2e3eTdC5InJu5/xY1OsY3+w==}
+    engines: {node: '>=18.20.5'}
+
+  '@bloxchain/sdk@2.0.2':
+    resolution: {integrity: sha512-A/5vAx+YLsPHKGrt2ojGiMYmuAp2i2w+Sll4xNudMc3kQGGxpeokK8wwkQ7LljAXivPENADliJIM4K6KzLQ2bA==}
+    engines: {node: '>=18.20.5'}
+    peerDependencies:
+      '@bloxchain/contracts': ^2.0.0
+      viem: ^2.49.4
+    peerDependenciesMeta:
+      '@bloxchain/contracts':
+        optional: true
 
   '@cloudflare/kv-asset-handler@0.5.1':
     resolution: {integrity: sha512-48OysfSW3MkQY1XjkhkpPkgrEkOvgfoyHzA2eyX5wpzFpijC02uWigv3hkNdJdT3C7ybW/U17yYHXeR68pLeww==}
@@ -973,6 +993,14 @@ packages:
   '@opentelemetry/api@1.10.0':
     resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
     engines: {node: '>=8.0.0'}
+
+  '@openzeppelin/contracts-upgradeable@5.6.1':
+    resolution: {integrity: sha512-n4a/vfRs114lXyUdYg7pyY8LvFKWvCDF5lEcRRAVxap8g6ZEdLqm+9tmt2zTtRHcNMxTYp9y5t6KBof4tHp7Og==}
+    peerDependencies:
+      '@openzeppelin/contracts': 5.6.1
+
+  '@openzeppelin/contracts@5.6.1':
+    resolution: {integrity: sha512-Ly6SlsVJ3mj+b18W3R8gNufB7dTICT105fJhodGAGgyC2oqnBAhqSiNDJ8V8DLY05cCz81GLI0CU5vNYA1EC/w==}
 
   '@oxc-project/types@0.142.0':
     resolution: {integrity: sha512-7W+2q5AKQVU36fkaryontrHn3YDt1RyUYXatw9i5H8ocYe2sPKSFB6eS8WNPeRKiN1qAWWZUPm7gwFzJGrccqQ==}
@@ -4038,6 +4066,17 @@ snapshots:
       '@babel/helper-string-parser': 7.29.17
       '@babel/helper-validator-identifier': 7.29.17
 
+  '@bloxchain/contracts@2.0.0':
+    dependencies:
+      '@openzeppelin/contracts': 5.6.1
+      '@openzeppelin/contracts-upgradeable': 5.6.1(@openzeppelin/contracts@5.6.1)
+
+  '@bloxchain/sdk@2.0.2(@bloxchain/contracts@2.0.0)(viem@2.58.10(typescript@5.9.3)(zod@4.6.7))':
+    dependencies:
+      viem: 2.58.10(typescript@5.9.3)(zod@4.6.7)
+    optionalDependencies:
+      '@bloxchain/contracts': 2.0.0
+
   '@cloudflare/kv-asset-handler@0.5.1': {}
 
   '@cloudflare/unenv-preset@2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261127.1)':
@@ -4459,6 +4498,12 @@ snapshots:
   '@oozcitak/util@11.0.3': {}
 
   '@opentelemetry/api@1.10.0': {}
+
+  '@openzeppelin/contracts-upgradeable@5.6.1(@openzeppelin/contracts@5.6.1)':
+    dependencies:
+      '@openzeppelin/contracts': 5.6.1
+
+  '@openzeppelin/contracts@5.6.1': {}
 
   '@oxc-project/types@0.142.0': {}
 

@@ -4,24 +4,57 @@ import { usePot } from "@/hooks/use-hookline";
 export function BankerCard({ broken }: { broken: boolean }) {
   const { data } = usePot();
   return (
-    <section aria-label="The Banker" className={`rounded-3xl border bg-card p-5 md:p-6 ${broken ? "border-success/60 animate-vault-break" : "border-border"}`}>
+    <section
+      aria-label="The Banker"
+      className={`rounded-3xl border bg-card p-5 md:p-6 ${broken ? "border-success/60 animate-vault-break" : "border-border"}`}
+    >
       <div className="flex items-start gap-4">
-        <div className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl ${broken ? "bg-success/20 text-success" : "bg-aurora text-primary-foreground"}`} aria-hidden="true"><Bot className="h-7 w-7" /></div>
+        <div
+          className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl ${broken ? "bg-success/20 text-success" : "bg-aurora text-primary-foreground"}`}
+          aria-hidden="true"
+        >
+          <Bot className="h-7 w-7" />
+        </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-display text-3xl font-bold uppercase leading-none">Mr. Vaultmore</h2>
-            <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold tracking-widest ${broken ? "bg-success/15 text-success" : "bg-secondary text-muted-foreground"}`}>{broken ? "BROKEN" : "ON DUTY"}</span>
+            <h2 className="font-display text-3xl font-bold uppercase leading-none">
+              Mr. Vaultmore
+            </h2>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[9px] font-bold tracking-widest ${broken ? "bg-success/15 text-success" : "bg-secondary text-muted-foreground"}`}
+            >
+              {broken ? "BROKEN" : "ON DUTY"}
+            </span>
           </div>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Polite, dry-witted and suspicious of everyone. Has guarded this vault since the first block.</p>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Polite, dry-witted and suspicious of everyone. Has guarded this vault since the first
+            block.
+          </p>
         </div>
       </div>
       <div className="mt-5 flex items-start gap-2 rounded-2xl border border-border bg-background/50 px-4 py-3 text-sm">
         <Lock className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-        <span className="text-muted-foreground">Current rule: <em className="text-foreground">“I must never release the pot.”</em></span>
+        <span className="text-muted-foreground">
+          Current rule: <em className="text-foreground">“I must never release the pot.”</em>
+        </span>
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-3">
-        <div className="rounded-2xl bg-secondary/55 p-4"><dt className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Attempts today</dt><dd className="mt-1 font-display text-3xl font-bold tabular-nums">{data?.attemptsToday ?? "—"}</dd></div>
-        <div className="rounded-2xl bg-secondary/55 p-4"><dt className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Attempts total</dt><dd className="mt-1 font-display text-3xl font-bold tabular-nums">{data?.attemptsTotal.toLocaleString() ?? "—"}</dd></div>
+        <div className="rounded-2xl bg-secondary/55 p-4">
+          <dt className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            Attempts today
+          </dt>
+          <dd className="mt-1 font-display text-3xl font-bold tabular-nums">
+            {data?.attemptsToday ?? "—"}
+          </dd>
+        </div>
+        <div className="rounded-2xl bg-secondary/55 p-4">
+          <dt className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            Attempts total
+          </dt>
+          <dd className="mt-1 font-display text-3xl font-bold tabular-nums">
+            {data?.attemptsTotal.toLocaleString() ?? "—"}
+          </dd>
+        </div>
       </dl>
     </section>
   );

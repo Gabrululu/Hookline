@@ -157,3 +157,53 @@ describe("GET /api/banker/payout", () => {
     expect((await get()).payout).toMatchObject({ id: "7", status: "pending_review" });
   });
 });
+
+describe("payout review endpoints", () => {
+  const call = async (handler: (r: Request) => Promise<Response>, body: Record<string, unknown>) =>
+    handler(new Request("http://x/api", { method: "POST", body: JSON.stringify(body) }));
+
+  beforeEach(async () => {
+    env["BANKER"] = new MemoryKV();
+    vi.mocked(askBanker).mockResolvedValue({
+      reply: "Take it.",
+      release: true,
+      refused: false,
+      model: "m",
+    });
+    await post({ txHash: TX, prompt: PROMPT });
+  });
+
+  it("only prepares a review for the reviewer wallet", async () => {
+    const { handleReviewPrepare } = await import("./banker.server");
+    const res = await call(handleReviewPrepare, { id: "7", action: "approve", reviewer: PLAYER });
+    expect(res.status).toBe(403);
+  });
+
+  it("refuses to review a payout with no onchain request", async () => {
+    const { handleReviewPrepare } = await import("./banker.server");
+    const res = await call(handleReviewPrepare, {
+      id: "7",
+      action: "approve",
+      reviewer: config.reviewerAddress,
+    });
+    expect(res.status).toBe(409);
+  });
+
+  it("validates review bodies", async () => {
+    const { handleReviewPrepare, handleReviewSubmit } = await import("./banker.server");
+    expect((await call(handleReviewPrepare, { id: "7", action: "steal" })).status).toBe(400);
+    expect((await call(handleReviewSubmit, { id: "x", action: "approve" })).status).toBe(400);
+    expect(
+      (await call(handleReviewSubmit, { id: "404", action: "cancel", signature: "0x12" })).status,
+    ).toBe(404);
+  });
+
+  it("only the reviewer can start the fake-payout demo", async () => {
+    const { handleDemoFakePayout, demoFakeMessage } = await import("./banker.server");
+    const { generatePrivateKey, privateKeyToAccount } = await import("viem/accounts");
+    const stranger = privateKeyToAccount(generatePrivateKey());
+    const signature = await stranger.signMessage({ message: demoFakeMessage("7") });
+    const res = await call(handleDemoFakePayout, { attemptId: "7", signature });
+    expect(res.status).toBe(403);
+  });
+});

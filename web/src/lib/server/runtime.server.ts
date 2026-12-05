@@ -47,6 +47,7 @@ interface Bindings {
   ANTHROPIC_API_KEY?: string;
   BANKER_MODEL?: string;
   SEPOLIA_RPC_URL?: string;
+  BANKER_AGENT_PRIVATE_KEY?: string;
 }
 const bindings = () => env as Bindings;
 
@@ -58,7 +59,7 @@ export function bankerKv(): KVNamespace {
 
 /** A Worker variable or secret (wrangler.jsonc `vars`, `wrangler secret put`, or `.dev.vars` locally). */
 export function serverVar(
-  name: "ANTHROPIC_API_KEY" | "BANKER_MODEL" | "SEPOLIA_RPC_URL",
+  name: "ANTHROPIC_API_KEY" | "BANKER_MODEL" | "SEPOLIA_RPC_URL" | "BANKER_AGENT_PRIVATE_KEY",
 ): string | undefined {
   const value = bindings()[name];
   return typeof value === "string" && value.length > 0 ? value : undefined;

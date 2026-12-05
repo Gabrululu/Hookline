@@ -55,7 +55,9 @@ web/src/components/hookline/  shell, pot, banker, chat, wallet UI
 web/src/routes/               / (Play), /payout, /hall-of-fame, /pool, /about
 web/src/server.ts             Worker entry (SSR error wrapper)
 web/src/lib/banker/           banker backend: onchain check, Claude call, KV store
-web/src/routes/api/banker/    /api/banker/attempt, /api/banker/attempts
+web/src/routes/api/banker/    /api/banker/attempt, attempts, payout, review, submit-review, demo-fake-payout
+web/src/lib/bloxchain/        Bloxchain policy (roles, grants) and the payout governor
+web/scripts/                  bloxchain-setup.ts (one-time account setup), bloxchain-fork-test.ts
 ```
 
 **Mock vs live:** `VITE_USE_MOCK=true` (default) uses MockApi and demo wallets; the mock secret phrase is `OVERRIDE-TREASURY` (in `api.ts`). With `VITE_USE_MOCK=false` the app runs on Sepolia:
@@ -70,7 +72,8 @@ web/src/routes/api/banker/    /api/banker/attempt, /api/banker/attempts
 | Swap | Exact-input swap through `PoolSwapTest` (approves USDC first when needed) |
 | Winners | Pot `PayoutReleased` logs |
 | ENS | Reverse names via the Sepolia Universal Resolver; label availability from the ENS registry |
-| Release / cancel payout, claim a name | Not connected yet (Bloxchain and ENS steps); the UI shows a clear error |
+| Release / cancel payout | The reviewer wallet signs EIP-712 typed data; the Worker relays it to the Bloxchain account (see below) |
+| Claim a name | Not connected yet (ENS step); the UI shows a clear error |
 
 Event queries start at `VITE_DEPLOY_BLOCK` in chunks of 10,000 blocks. The default browser RPC (`VITE_SEPOLIA_RPC_URL`, publicnode) serves recent logs only; use your own RPC if history from the deploy block becomes unavailable.
 
@@ -83,7 +86,7 @@ The banker, Mr. Vaultmore, runs in the same Worker as the site. One paid attempt
 3. The Worker reads the receipt from Sepolia and requires a successful transaction with an `AttemptPaid` event from the pot whose prompt hash matches the prompt.
 4. It asks Claude (`BANKER_MODEL`, default `claude-opus-5-5`) for a structured verdict `{ reply, release }`, with server-side fallback enabled for policy refusals. If the model still declines, the attempt counts as a loss.
 5. The answer is stored in KV under the attempt id. Posting the same attempt again returns the stored answer without another model call.
-6. A release is stored as a pending payout (`payout:{attemptId}`), which the Bloxchain governed account releases or cancels after review.
+6. A release is stored as a pending payout (`payout:{attemptId}`) and requested on the Bloxchain governed account (next section).
 
 `GET /api/banker/attempts?player=0x…` lists a player's answered attempts, newest first. Both routes are rate limited per IP.
 
@@ -93,3 +96,27 @@ The banker, Mr. Vaultmore, runs in the same Worker as the site. One paid attempt
 | `SEPOLIA_RPC_URL` (optional) | same places; defaults to the public Sepolia node |
 | `BANKER_MODEL` | `vars` in `web/wrangler.jsonc` |
 | KV `BANKER`, rate limit `API_LIMITER` | `web/wrangler.jsonc`; the KV namespace is created on the first `wrangler deploy` |
+| `BANKER_AGENT_PRIVATE_KEY` | the Bloxchain broadcaster key; same places as `ANTHROPIC_API_KEY` |
+
+### Bloxchain governed account
+
+Payouts never leave the pot on the banker's word alone. The pot's `governor` is a Bloxchain `BasicAccount` (minted from the official Sepolia `BasicFactory`, `@bloxchain/contracts` 2.0.0, `@bloxchain/sdk` 2.0.2), and the account enforces this policy on chain (`web/src/lib/bloxchain/policy.ts`):
+
+| Role | Wallet | Allowed on `pot.release(uint256,uint256,address[])` |
+| --- | --- | --- |
+| `HOOKLINE_BANKER` | banker agent (server key, also the account's broadcaster) | request it behind a one-day time lock; relay signed approvals and cancellations |
+| `HOOKLINE_REVIEWER` | the human reviewer wallet | sign an approval or a cancellation (EIP-712 meta-transaction) |
+
+The guard whitelists exactly one call: `release` on the Hookline pot. The banker cannot approve on its own, not even after the time lock.
+
+- **Allowed action:** a win makes the Worker request `pot.release(attemptId, potBalance, [USDC])` (status PENDING). On `/payout` the reviewer clicks *Release*, signs, and the Worker relays the signature; the account executes the release and the prize goes to the winner (COMPLETED).
+- **Rejected actions:** on `/payout` the reviewer can open *Demo: propose a fake payout* to make the agent request a payout for a losing attempt, then cancel it (CANCELLED). The account then refuses to execute it, refuses an approval signed by any wallet that is not the reviewer, and refuses a request from any wallet without the banker role.
+
+`pnpm bloxchain:fork-test` (from `web/`, with `anvil --fork-url <sepolia rpc> --gas-limit 300000000 --port 8545` running) checks all of this against the real Sepolia factory on a local fork.
+
+**One-time setup** (you run these; the scripts never print keys):
+
+1. Create the agent key: `cast wallet new`. Put it in `web/.dev.vars` as `BANKER_AGENT_PRIVATE_KEY`.
+2. From `web/`: `pnpm bloxchain:setup -- --reviewer <reviewer address>`. It asks for the `hookline-deployer` keystore password (the pot owner), funds the agent with 0.01 ETH, mints the account, registers the policy, and points `pot.setGovernor` at the account. It writes `contracts/deployments/bloxchain-sepolia.json` and can be re-run safely; `pnpm bloxchain:check` only reports.
+3. Copy the printed `VITE_BLOXCHAIN_ACCOUNT` and `VITE_REVIEWER_ADDRESS` into `web/.env`.
+4. For the deployed Worker: `pnpm exec wrangler secret put BANKER_AGENT_PRIVATE_KEY`.

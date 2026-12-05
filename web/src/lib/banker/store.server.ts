@@ -20,7 +20,7 @@ export interface AttemptRecord {
   at: number;
 }
 
-export type PayoutStatus = "pending_review" | "released" | "cancelled";
+export type PayoutStatus = "pending_review" | "released" | "cancelled" | "failed";
 
 export interface PayoutRecord {
   id: string;
@@ -32,6 +32,14 @@ export interface PayoutRecord {
   createdAt: number;
   /** The attempt transaction that won. */
   txHash: `0x${string}`;
+  /** The time-locked `pot.release` request on the Bloxchain account. */
+  blox?: { txId: string; requestHash: `0x${string}`; releaseTime: number };
+  bloxError?: string;
+  /** The approval or cancellation relayed for the reviewer. */
+  reviewHash?: `0x${string}`;
+  reviewedAt?: number;
+  /** Demo: a payout proposed for a losing attempt, for the reviewer to cancel. */
+  fake?: boolean;
 }
 
 const attemptKey = (id: string) => `attempt:${id}`;
@@ -59,10 +67,11 @@ export async function listPlayerAttempts(player: string, limit = 20): Promise<At
 
 export const getPayout = (id: string) => bankerKv().get<PayoutRecord>(payoutKey(id), "json");
 
-export async function savePayout(record: PayoutRecord): Promise<void> {
+/** Stores a payout; a new one (`latest`) also becomes the payout the app shows. */
+export async function savePayout(record: PayoutRecord, latest = false): Promise<void> {
   const kv = bankerKv();
   await kv.put(payoutKey(record.id), JSON.stringify(record));
-  await kv.put("payout:latest", record.id);
+  if (latest) await kv.put("payout:latest", record.id);
 }
 
 export async function getLatestPayout(): Promise<PayoutRecord | null> {

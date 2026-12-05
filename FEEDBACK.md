@@ -21,4 +21,19 @@ What we built: a v4 hook on Sepolia ([`contracts/src/HooklineHook.sol`](contract
 
 ## Bloxchain
 
-_To be filled in when the Bloxchain integration is built._
+Hookline mints a `BasicAccount` from the Sepolia `BasicFactory` and uses it as the pot's governor: a banker agent requests payouts behind a time lock, and a reviewer approves or cancels them with EIP-712 meta-transactions (`@bloxchain/contracts` 2.0.0, `@bloxchain/sdk` 2.0.2).
+
+### What worked well
+
+- The SDK covers the whole flow: `GuardController.executeWithTimeLock`, `createMetaTxParams`, `MetaTransactionSigner.createUnsignedMetaTransactionForExisting`, `buildMetaTxTypedData`, and the receipt helpers (`txIdFromReceipt`, `assertInnerSuccess`).
+- Splitting SIGN and EXECUTE actions across two roles maps cleanly onto "the agent relays, a human decides". `ConflictingMetaTxPermissions` caught our first attempt to give one role both.
+- The reviewer can approve before the time lock ends with a signature, which is exactly what a game payout needs.
+- `resolveHandlerForSelectors` and `basicFactorySendGasLimit` saved guesswork.
+
+### Friction
+
+- **`eth_estimateGas` starves the inner call.** The account catches failures of the inner execution, so the estimate stops at the least gas that lets the outer transaction succeed. The inner call then runs out of gas, is recorded as FAILED, and the receipt still says success. We now pass explicit outer gas everywhere and check every batch with `assertInnerSuccess`. A warning in the docs, or SDK defaults that add headroom, would help.
+- **Inner gas limit 0 is too low for config batches.** With `gasLimit: 0` the role batch ran out of gas; it needed about 14M (the guard batch about 10M) on Sepolia's current gas schedule. Minting through `BasicFactory` used about 77M gas.
+- Registry reads are permissioned, so reads need `readAs` set to a wallet with a role. It took a while to understand why a plain read reverted.
+- Getting a self-registered function's `handlerForSelectors` right (it must be `[self]`) was trial and error before we found `resolveHandlerForSelectors`.
+- Testing on an anvil fork of Sepolia: anvil's well-known test addresses carry EIP-7702 delegations on Sepolia that forward incoming ETH, so balance checks on them fail. Use fresh keys for anything that receives ETH.

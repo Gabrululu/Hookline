@@ -30,6 +30,10 @@ export type Payout = {
   status: PayoutStatus;
   steps: PayoutStep[];
   reviewEndsAt: number;
+  /** Demo payout proposed for a losing attempt, meant to be cancelled. */
+  fake?: boolean;
+  /** Why the payout has no onchain request yet, if it failed. */
+  note?: string;
 };
 export type Winner = {
   id: string;
