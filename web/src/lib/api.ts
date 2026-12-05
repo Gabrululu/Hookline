@@ -61,6 +61,16 @@ export type PotState = {
   attemptsTotal: number;
 };
 
+/** The banker's ENS identity, read from its records (vaultmore.hookline.eth). */
+export type BankerProfile = {
+  name: string;
+  address: string | null;
+  status: string | null;
+  pot: string | null;
+  lastWinner: string | null;
+  endpoint: string | null;
+};
+
 export interface HooklineApi {
   getPot(): Promise<PotState>;
   sendAttempt(address: string, prompt: string): Promise<{ attempt: Attempt; payout?: Payout }>;
@@ -70,6 +80,7 @@ export interface HooklineApi {
   cancelPayout(id: string): Promise<Payout>;
   getWinners(): Promise<Winner[]>;
   resolveName(address: string): Promise<string | null>;
+  getBankerProfile(): Promise<BankerProfile | null>;
   checkLabel(label: string): Promise<boolean>;
   claimName(address: string, label: string): Promise<string>;
   getPool(): Promise<PoolStats>;
@@ -257,6 +268,17 @@ class MockApi implements HooklineApi {
   async getWinners() {
     await wait(500);
     return [...this.winners];
+  }
+  async getBankerProfile(): Promise<BankerProfile> {
+    await wait(300);
+    return {
+      name: config.ensBanker,
+      address: "0x7A11e7C0aB5e5f00dBa11a5E70000000000B4c5e",
+      status: this.payout && this.payout.status === "review" ? "payout under review" : "open",
+      pot: `${this.pot.toFixed(4)} ETH`,
+      lastWinner: this.winners[0]?.label ? `${this.winners[0].label}.${config.ensParent}` : null,
+      endpoint: null,
+    };
   }
   async resolveName(address: string) {
     await wait(600 + Math.random() * 700);

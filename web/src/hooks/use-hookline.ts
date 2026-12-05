@@ -22,3 +22,9 @@ export const useEnsName = (address: string) =>
     queryFn: () => getApi().resolveName(address),
     staleTime: 60_000,
   });
+export const useBankerProfile = () =>
+  useQuery({
+    queryKey: ["banker-profile"],
+    queryFn: () => getApi().getBankerProfile(),
+    refetchInterval: 30_000,
+  });

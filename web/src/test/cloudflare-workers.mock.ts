@@ -22,3 +22,9 @@ export const env: Record<string, unknown> = {
   BANKER: new MemoryKV(),
   ANTHROPIC_API_KEY: "test-key",
 };
+
+/** Background work in tests: tracked so a test can await it. */
+export const pending: Promise<unknown>[] = [];
+export function waitUntil(promise: Promise<unknown>) {
+  pending.push(promise.catch(() => {}));
+}

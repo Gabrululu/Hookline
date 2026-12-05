@@ -57,7 +57,8 @@ web/src/server.ts             Worker entry (SSR error wrapper)
 web/src/lib/banker/           banker backend: onchain check, Claude call, KV store
 web/src/routes/api/banker/    /api/banker/attempt, attempts, payout, review, submit-review, demo-fake-payout
 web/src/lib/bloxchain/        Bloxchain policy (roles, grants) and the payout governor
-web/scripts/                  bloxchain-setup.ts (one-time account setup), bloxchain-fork-test.ts
+web/src/lib/ens/              ENSv2 layout and agent rights (policy.ts), the agent's ENS actions (agent.ts)
+web/scripts/                  one-time setups (bloxchain-setup.ts, ens-setup.ts) and their fork tests
 ```
 
 **Mock vs live:** `VITE_USE_MOCK=true` (default) uses MockApi and demo wallets; the mock secret phrase is `OVERRIDE-TREASURY` (in `api.ts`). With `VITE_USE_MOCK=false` the app runs on Sepolia:
@@ -73,7 +74,8 @@ web/scripts/                  bloxchain-setup.ts (one-time account setup), bloxc
 | Winners | Pot `PayoutReleased` logs |
 | ENS | Reverse names via the Sepolia Universal Resolver; label availability from the ENS registry |
 | Release / cancel payout | The reviewer wallet signs EIP-712 typed data; the Worker relays it to the Bloxchain account (see below) |
-| Claim a name | Not connected yet (ENS step); the UI shows a clear error |
+| Claim a name | The winner signs a claim; the banker agent registers `<label>.hookline.eth` on ENSv2 (see below) |
+| Banker identity | `vaultmore.hookline.eth` resolved live: address, `hookline.status`, `hookline.pot` |
 
 Event queries start at `VITE_DEPLOY_BLOCK` in chunks of 10,000 blocks. The default browser RPC (`VITE_SEPOLIA_RPC_URL`, publicnode) serves recent logs only; use your own RPC if history from the deploy block becomes unavailable.
 
@@ -120,3 +122,34 @@ The guard whitelists exactly one call: `release` on the Hookline pot. The banker
 2. From `web/`: `pnpm bloxchain:setup -- --reviewer <reviewer address>`. It asks for the `hookline-deployer` keystore password (the pot owner), funds the agent with 0.01 ETH, mints the account, registers the policy, and points `pot.setGovernor` at the account. It writes `contracts/deployments/bloxchain-sepolia.json` and can be re-run safely; `pnpm bloxchain:check` only reports.
 3. Copy the printed `VITE_BLOXCHAIN_ACCOUNT` and `VITE_REVIEWER_ADDRESS` into `web/.env`.
 4. For the deployed Worker: `pnpm exec wrangler secret put BANKER_AGENT_PRIVATE_KEY`.
+
+### ENS names (ENSv2 on Sepolia)
+
+The banker is an agent with its own ENS identity, and winners get names under the game's namespace. Everything is registered on Sepolia's ENSv2 deployment and resolves through the standard Universal Resolver, so any ENS client sees the same data the app shows.
+
+| Name | Owner | Resolves to | Records |
+| --- | --- | --- | --- |
+| `hookline.eth` | deployer | the pot | `url`, `description`, `hookline.banker` |
+| `vaultmore.hookline.eth` | deployer | the banker agent wallet | ENSIP-26 `agent-context` and `agent-endpoint[web]`; live `hookline.status`, `hookline.pot`, `hookline.last-winner` |
+| `<label>.hookline.eth` | the winner (an ENSv2 token) | the winner | `hookline.attempt`, `description` |
+
+**What the agent may do (Enhanced Access Control, enforced on chain):**
+
+- On the `hookline.eth` subregistry it holds only `ROLE_REGISTRAR`: it can create new subnames and cannot overwrite one that is taken.
+- On the main resolver it may write only `hookline.status`, `hookline.pot` and `hookline.last-winner`, each delegated separately with `grantSetterRoles`. It cannot change any address, so it can't repoint `hookline.eth` or its own name.
+- Winner records live on a separate resolver, where the agent may set addresses and texts. EAC roles are not scoped per name, so keeping winner records on their own resolver is what keeps the agent away from the main names.
+
+**Claiming a name:** after a payout is released, the winner opens the Hall of Fame, picks a label and signs a message. The Worker checks the signature and the released payout, then the agent registers the name to the winner and writes its records (`POST /api/ens/claim`). One name per winning wallet. The app shows a name only if it resolves back to the wallet.
+
+`pnpm ens:fork-test` (from `web/`, with the anvil fork running) runs the setup on a Sepolia fork and checks resolution, a claim, a delegated update, and that EAC refuses the agent everything else (`EACUnauthorizedAccountRoles`, `LabelAlreadyRegistered`).
+
+**One-time setup** (you run it; it reuses the agent key from the Bloxchain step):
+
+1. From `web/`: `pnpm ens:setup --site <live demo URL>`. It asks for the `hookline-deployer` keystore password. It then:
+   - deploys the two resolvers and the subregistry;
+   - delegates the agent's keys;
+   - mints the registrar's test USDC (8 per year) and registers `hookline.eth` (commit, a one-minute wait, then register);
+   - registers `vaultmore.hookline.eth`.
+   It writes `contracts/deployments/ens-sepolia.json` and can be re-run safely. Running it again with a new `--site` updates the URL records. `pnpm ens:check` only reports.
+2. Copy the printed `VITE_ENS_*` lines into `web/.env`.
+

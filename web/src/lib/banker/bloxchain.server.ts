@@ -14,7 +14,9 @@ import { createGovernor, type Governor, type ReviewAction } from "@/lib/bloxchai
 import { fromJson, toJson } from "@/lib/bloxchain/json";
 import { REVIEW_SIGNATURE_TTL_SECONDS } from "@/lib/bloxchain/policy";
 import { HttpError, bankerKv, serverVar } from "@/lib/server/runtime.server";
+import { onPayoutChanged } from "./ens.server";
 import { savePayout, type PayoutRecord, type PayoutStatus } from "./store.server";
+import { potBalanceWei } from "./verify.server";
 
 type Unsigned = Awaited<ReturnType<Governor["prepareReview"]>>["unsigned"];
 
@@ -111,6 +113,7 @@ export async function submitReview(payout: PayoutRecord, action: ReviewAction, s
     reviewedAt: Date.now(),
   };
   await savePayout(updated);
+  await onPayoutChanged(updated, await potBalanceWei().catch(() => undefined));
   return updated;
 }
 
@@ -124,6 +127,7 @@ export async function refreshPayout(payout: PayoutRecord): Promise<PayoutRecord>
     if (status === payout.status) return payout;
     const updated = { ...payout, status };
     await savePayout(updated);
+    await onPayoutChanged(updated, await potBalanceWei().catch(() => undefined));
     return updated;
   } catch (e) {
     console.error("Bloxchain status read failed", e);

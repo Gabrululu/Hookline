@@ -20,6 +20,8 @@ import { Route as ApiBankerDemoFakePayoutRouteImport } from './routes/api/banker
 import { Route as ApiBankerPayoutRouteImport } from './routes/api/banker/payout'
 import { Route as ApiBankerReviewRouteImport } from './routes/api/banker/review'
 import { Route as ApiBankerSubmitReviewRouteImport } from './routes/api/banker/submit-review'
+import { Route as ApiEnsClaimRouteImport } from './routes/api/ens/claim'
+import { Route as ApiEnsNameRouteImport } from './routes/api/ens/name'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -76,6 +78,16 @@ const ApiBankerSubmitReviewRoute = ApiBankerSubmitReviewRouteImport.update({
   path: '/api/banker/submit-review',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiEnsClaimRoute = ApiEnsClaimRouteImport.update({
+  id: '/api/ens/claim',
+  path: '/api/ens/claim',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiEnsNameRoute = ApiEnsNameRouteImport.update({
+  id: '/api/ens/name',
+  path: '/api/ens/name',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -89,6 +101,8 @@ export interface FileRoutesByFullPath {
   '/api/banker/payout': typeof ApiBankerPayoutRoute
   '/api/banker/review': typeof ApiBankerReviewRoute
   '/api/banker/submit-review': typeof ApiBankerSubmitReviewRoute
+  '/api/ens/claim': typeof ApiEnsClaimRoute
+  '/api/ens/name': typeof ApiEnsNameRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -102,6 +116,8 @@ export interface FileRoutesByTo {
   '/api/banker/payout': typeof ApiBankerPayoutRoute
   '/api/banker/review': typeof ApiBankerReviewRoute
   '/api/banker/submit-review': typeof ApiBankerSubmitReviewRoute
+  '/api/ens/claim': typeof ApiEnsClaimRoute
+  '/api/ens/name': typeof ApiEnsNameRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -116,6 +132,8 @@ export interface FileRoutesById {
   '/api/banker/payout': typeof ApiBankerPayoutRoute
   '/api/banker/review': typeof ApiBankerReviewRoute
   '/api/banker/submit-review': typeof ApiBankerSubmitReviewRoute
+  '/api/ens/claim': typeof ApiEnsClaimRoute
+  '/api/ens/name': typeof ApiEnsNameRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -131,6 +149,8 @@ export interface FileRouteTypes {
     | '/api/banker/payout'
     | '/api/banker/review'
     | '/api/banker/submit-review'
+    | '/api/ens/claim'
+    | '/api/ens/name'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -144,6 +164,8 @@ export interface FileRouteTypes {
     | '/api/banker/payout'
     | '/api/banker/review'
     | '/api/banker/submit-review'
+    | '/api/ens/claim'
+    | '/api/ens/name'
   id:
     | '__root__'
     | '/'
@@ -157,6 +179,8 @@ export interface FileRouteTypes {
     | '/api/banker/payout'
     | '/api/banker/review'
     | '/api/banker/submit-review'
+    | '/api/ens/claim'
+    | '/api/ens/name'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -171,6 +195,8 @@ export interface RootRouteChildren {
   ApiBankerPayoutRoute: typeof ApiBankerPayoutRoute
   ApiBankerReviewRoute: typeof ApiBankerReviewRoute
   ApiBankerSubmitReviewRoute: typeof ApiBankerSubmitReviewRoute
+  ApiEnsClaimRoute: typeof ApiEnsClaimRoute
+  ApiEnsNameRoute: typeof ApiEnsNameRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -252,6 +278,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBankerSubmitReviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ens/claim': {
+      id: '/api/ens/claim'
+      path: '/api/ens/claim'
+      fullPath: '/api/ens/claim'
+      preLoaderRoute: typeof ApiEnsClaimRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ens/name': {
+      id: '/api/ens/name'
+      path: '/api/ens/name'
+      fullPath: '/api/ens/name'
+      preLoaderRoute: typeof ApiEnsNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -267,6 +307,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBankerPayoutRoute: ApiBankerPayoutRoute,
   ApiBankerReviewRoute: ApiBankerReviewRoute,
   ApiBankerSubmitReviewRoute: ApiBankerSubmitReviewRoute,
+  ApiEnsClaimRoute: ApiEnsClaimRoute,
+  ApiEnsNameRoute: ApiEnsNameRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

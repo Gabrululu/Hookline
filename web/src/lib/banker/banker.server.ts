@@ -12,6 +12,7 @@ import { config } from "@/config/contracts";
 import { HttpError, handle, rateLimit, readJson } from "@/lib/server/runtime.server";
 import { askBanker } from "./model.server";
 import { prepareReview, proposeOnChain, refreshPayout, submitReview } from "./bloxchain.server";
+import { onPayoutChanged } from "./ens.server";
 import {
   getAttempt,
   getLatestPayout,
@@ -85,6 +86,7 @@ export const handleAttemptPost = (request: Request) =>
       BigInt(potWei),
     );
     await savePayout(payout, true);
+    if (payout.blox) await onPayoutChanged(payout, potWei);
     return { attempt: toPublic(record), payout };
   });
 
@@ -188,5 +190,6 @@ export const handleDemoFakePayout = (request: Request) =>
     if (!payout.blox)
       throw new HttpError(502, payout.bloxError ?? "The Bloxchain account is not configured");
     await savePayout(payout, true);
+    await onPayoutChanged(payout, potWei);
     return { payout };
   });

@@ -1,8 +1,10 @@
-import { Bot, Lock } from "lucide-react";
-import { usePot } from "@/hooks/use-hookline";
+import { Bot, ExternalLink, Lock } from "lucide-react";
+import { shortAddr } from "@/config/contracts";
+import { useBankerProfile, usePot } from "@/hooks/use-hookline";
 
 export function BankerCard({ broken }: { broken: boolean }) {
   const { data } = usePot();
+  const { data: profile } = useBankerProfile();
   return (
     <section
       aria-label="The Banker"
@@ -30,6 +32,22 @@ export function BankerCard({ broken }: { broken: boolean }) {
             Polite, dry-witted and suspicious of everyone. Has guarded this vault since the first
             block.
           </p>
+          {profile && (
+            <a
+              href={`https://sepolia.app.ens.domains/${profile.name}`}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-3 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full border border-primary/30 bg-primary/5 px-3 py-1 text-xs hover:border-primary"
+              aria-label={`ENS name ${profile.name}, view on the ENS app`}
+            >
+              <span className="font-mono font-semibold text-primary">{profile.name}</span>
+              {profile.address && (
+                <span className="text-muted-foreground">→ {shortAddr(profile.address)}</span>
+              )}
+              {profile.status && <span className="text-muted-foreground">· {profile.status}</span>}
+              <ExternalLink className="h-3 w-3 text-muted-foreground" />
+            </a>
+          )}
         </div>
       </div>
       <div className="mt-5 flex items-start gap-2 rounded-2xl border border-border bg-background/50 px-4 py-3 text-sm">

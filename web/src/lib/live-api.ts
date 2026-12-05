@@ -5,7 +5,8 @@
  * Payout review: the reviewer's wallet signs an EIP-712 approval or cancellation, and the server's banker
  * agent relays it to the Bloxchain governed account, which checks the signer's role on chain.
  *
- * Not live yet (throws a clear error): claiming a winner name (ENS subnames).
+ * Winner names: the winner signs a claim and the server's banker agent registers <label>.hookline.eth to
+ * them on ENSv2. Names shown in the app are always checked against forward resolution on chain.
  */
 import {
   erc20Abi,
@@ -25,7 +26,9 @@ import {
   getAccount,
   getBalance,
   getBlockNumber,
+  getEnsAddress,
   getEnsName,
+  getEnsText,
   getPublicClient,
   readContract,
   signMessage,
@@ -34,9 +37,12 @@ import {
   writeContract,
 } from "wagmi/actions";
 import { abis, config, poolKey, sepoliaInfra } from "@/config/contracts";
+import { claimMessage } from "@/lib/ens/claim";
+import { ensAbis } from "@/lib/ens/policy";
 import { wagmiConfig } from "@/lib/chain";
 import type {
   Attempt,
+  BankerProfile,
   HooklineApi,
   Payout,
   PayoutStatus,
@@ -371,37 +377,77 @@ export class LiveApi implements HooklineApi {
     return winners.reverse();
   }
 
-  async resolveName(address: string) {
-    try {
-      return (
-        (await getEnsName(wagmiConfig, { chainId, address: address as `0x${string}` })) ?? null
-      );
-    } catch {
-      return null;
+  /** The banker's identity as any ENS client resolves it; the agent keeps the status records current. */
+  async getBankerProfile(): Promise<BankerProfile | null> {
+    const name = config.ensBanker;
+    const text = (key: string) => getEnsText(wagmiConfig, { chainId, name, key }).catch(() => null);
+    const [address, status, pot, lastWinner, endpoint] = await Promise.all([
+      getEnsAddress(wagmiConfig, { chainId, name }).catch(() => null),
+      text("hookline.status"),
+      text("hookline.pot"),
+      text("hookline.last-winner"),
+      text("agent-endpoint[web]"),
+    ]);
+    if (!address) return null;
+    return { name, address, status, pot, lastWinner, endpoint };
+  }
+
+  private names = new Map<string, Promise<string | null>>();
+
+  /** Primary name, else the name claimed here; returned only if it resolves back to `address`. */
+  resolveName(address: string) {
+    const key = address.toLowerCase();
+    let found = this.names.get(key);
+    if (!found) {
+      found = this.lookupName(address as `0x${string}`).catch(() => null);
+      this.names.set(key, found);
     }
+    return found;
+  }
+
+  private async lookupName(address: `0x${string}`): Promise<string | null> {
+    const primary = await getEnsName(wagmiConfig, { chainId, address }).catch(() => null);
+    if (primary) return primary;
+    const { name } = await api<{ name: { name: string } | null }>(
+      `/api/ens/name?address=${address}`,
+    ).catch(() => ({ name: null }));
+    if (!name) return null;
+    const resolved = await getEnsAddress(wagmiConfig, { chainId, name: name.name }).catch(
+      () => null,
+    );
+    return resolved && isAddressEqual(resolved, address) ? name.name : null;
   }
 
   async checkLabel(label: string) {
+    if (isAddressEqual(config.ensSubregistry, zeroAddress)) return false;
     const owner = await readContract(wagmiConfig, {
       chainId,
-      address: sepoliaInfra.ensRegistry,
-      abi: [
-        {
-          type: "function",
-          name: "owner",
-          stateMutability: "view",
-          inputs: [{ name: "node", type: "bytes32" }],
-          outputs: [{ type: "address" }],
-        },
-      ],
-      functionName: "owner",
-      args: [namehash(`${label.toLowerCase()}.${config.ensParent}`)],
+      address: config.ensSubregistry,
+      abi: ensAbis.registry,
+      functionName: "findOwner",
+      args: [label.toLowerCase()],
     });
     return owner === zeroAddress;
   }
 
-  claimName(): Promise<string> {
-    return Promise.reject(new Error(`Claiming a ${config.ensParent} name is not connected yet.`));
+  /** The winner signs a claim; the banker agent registers the name (its ENS registrar role). */
+  async claimName(address: string, label: string): Promise<string> {
+    const account = requireAccount(address);
+    let signature: Hex;
+    try {
+      signature = await signMessage(wagmiConfig, {
+        account,
+        message: claimMessage(label, config.ensParent, account),
+      });
+    } catch (e) {
+      throw friendly(e);
+    }
+    const { name } = await api<{ name: { name: string } }>("/api/ens/claim", {
+      method: "POST",
+      body: JSON.stringify({ address: account, label, signature }),
+    });
+    this.names.delete(account.toLowerCase());
+    return name.name;
   }
 
   async getPool(): Promise<PoolStats> {

@@ -18,6 +18,15 @@ export const config = {
   reviewerAddress: (env["VITE_REVIEWER_ADDRESS"] ??
     "0x9f3A7c21bE4d0C8a5E61f2D9b7A4c3E8F1a0B2c4") as `0x${string}`,
   ensParent: env["VITE_ENS_PARENT"] ?? "hookline.eth",
+  /** The AI banker's ENS name (resolves to the banker agent wallet). */
+  ensBanker: env["VITE_ENS_BANKER"] ?? "vaultmore.hookline.eth",
+  /** ENSv2 contracts of hookline.eth (scripts/ens-setup.ts prints them). Zero until the setup ran. */
+  ensSubregistry: (env["VITE_ENS_SUBREGISTRY"] ??
+    "0x0000000000000000000000000000000000000000") as `0x${string}`,
+  ensMainResolver: (env["VITE_ENS_MAIN_RESOLVER"] ??
+    "0x0000000000000000000000000000000000000000") as `0x${string}`,
+  ensWinnersResolver: (env["VITE_ENS_WINNERS_RESOLVER"] ??
+    "0x0000000000000000000000000000000000000000") as `0x${string}`,
   attemptFeeEth: env["VITE_ATTEMPT_FEE_ETH"] ?? "0.001",
   githubUrl: env["VITE_GITHUB_URL"] ?? "https://github.com/hookline/hookline",
   /** Browser-side Sepolia RPC for reads and logs. Must serve logs from `deployBlock` onward. */

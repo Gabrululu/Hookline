@@ -30,4 +30,6 @@ interface RateLimit {
 
 declare module "cloudflare:workers" {
   export const env: Record<string, unknown>;
+  /** Keeps the Worker alive until the promise settles, after the response is sent. */
+  export function waitUntil(promise: Promise<unknown>): void;
 }

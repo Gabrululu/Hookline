@@ -21,7 +21,10 @@
     "cf-typegen": "wrangler types",
     "bloxchain:setup": "node scripts/bloxchain-setup.ts",
     "bloxchain:check": "node scripts/bloxchain-setup.ts --check",
-    "bloxchain:fork-test": "node scripts/bloxchain-fork-test.ts"
+    "bloxchain:fork-test": "node scripts/bloxchain-fork-test.ts",
+    "ens:setup": "node scripts/ens-setup.ts",
+    "ens:check": "node scripts/ens-setup.ts --check",
+    "ens:fork-test": "node scripts/ens-fork-test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
