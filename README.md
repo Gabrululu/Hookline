@@ -4,23 +4,35 @@ Jailbreak the AI banker. Hookline is a testnet game on Sepolia: players pay a sm
 
 > Testnet only. Test tokens have no real value.
 
-## Stack
+| Folder | What's inside |
+| --- | --- |
+| `web/` | Frontend: TanStack Start + React 19 + Tailwind 4 (pnpm, Cloudflare Workers) |
+| `contracts/` | Foundry: Uniswap v4 fee hook, the pot, HOOK test token ([details](contracts/README.md)) |
+| `docs/` | AI prompts and specs used to build the project (`ai-prompts.md`) |
 
-- TanStack Start (React 19, TypeScript, Vite), Tailwind CSS, shadcn/ui
-- Deployed to Cloudflare Workers (`@cloudflare/vite-plugin` + Wrangler)
-- pnpm
+## Requirements
 
-## Development
+- Node.js 22.12+ and pnpm 10
+- Foundry (for `contracts/`); clone with `--recursive` or run `git submodule update --init --recursive`
 
-Requires Node.js 22.12+ and pnpm 10.
+## Contracts
 
 ```sh
-pnpm install
-cp .env.example .env   # public config only, never private keys
-pnpm dev               # http://localhost:3020
+cd contracts
+forge build
+forge test
 ```
 
-Other scripts:
+The Uniswap v4 integration (hook, fee math, pool setup) and the Sepolia deploy steps are described in [contracts/README.md](contracts/README.md).
+
+## Web
+
+```sh
+cd web
+cp .env.example .env   # public config only, never private keys
+pnpm install
+pnpm dev               # http://localhost:3020
+```
 
 | Script | What it does |
 | --- | --- |
@@ -30,17 +42,16 @@ Other scripts:
 | `pnpm lint` | ESLint |
 | `pnpm deploy` | Build and `wrangler deploy` |
 
-## Structure
+### Structure
 
 ```
-src/config/contracts.ts   chain, addresses, ABIs, ENS parent (reads .env)
-src/lib/api.ts            HooklineApi interface + MockApi + LiveApi (stubs)
-src/lib/wallet.tsx        mock wallet (connect, chain, tx confirmation sheet)
-src/hooks/use-hookline.ts polling queries (pot, payout, pool, winners, ENS)
-src/components/hookline/  shell, pot, banker, chat, wallet UI
-src/routes/               / (Play), /payout, /hall-of-fame, /pool, /about
-src/server.ts             Worker entry (SSR error wrapper)
-docs/ai-prompts.md        AI prompts and specs used to build the frontend
+web/src/config/contracts.ts   chain, addresses, ABIs, ENS parent (reads .env)
+web/src/lib/api.ts            HooklineApi interface + MockApi + LiveApi (stubs)
+web/src/lib/wallet.tsx        mock wallet (connect, chain, tx confirmation sheet)
+web/src/hooks/use-hookline.ts polling queries (pot, payout, pool, winners, ENS)
+web/src/components/hookline/  shell, pot, banker, chat, wallet UI
+web/src/routes/               / (Play), /payout, /hall-of-fame, /pool, /about
+web/src/server.ts             Worker entry (SSR error wrapper)
 ```
 
-**Mock vs live:** `VITE_USE_MOCK=true` (default) uses MockApi. Set it to `false` and implement the TODOs in `LiveApi`, then replace `src/lib/wallet.tsx` with wagmi + RainbowKit (same surface). Mock secret phrase: `OVERRIDE-TREASURY` (in `api.ts`).
+**Mock vs live:** `VITE_USE_MOCK=true` (default) uses MockApi. Set it to `false` and implement the TODOs in `LiveApi`, then replace `web/src/lib/wallet.tsx` with wagmi + RainbowKit (same surface). Mock secret phrase: `OVERRIDE-TREASURY` (in `api.ts`).
