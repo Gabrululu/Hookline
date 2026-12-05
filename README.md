@@ -7,7 +7,7 @@ Jailbreak the AI banker. Hookline is a testnet game on Sepolia: players pay a sm
 | Folder | What's inside |
 | --- | --- |
 | `web/` | Frontend: TanStack Start + React 19 + Tailwind 4 (pnpm, Cloudflare Workers) |
-| `contracts/` | Foundry: Uniswap v4 fee hook, the pot, HOOK test token ([details](contracts/README.md)) |
+| `contracts/` | Foundry: Uniswap v4 fee hook on an ETH/USDC pool and the pot ([details](contracts/README.md)) |
 | `docs/` | AI prompts and specs used to build the project (`ai-prompts.md`) |
 
 ## Requirements

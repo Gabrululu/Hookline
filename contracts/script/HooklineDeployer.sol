@@ -6,6 +6,8 @@ import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
 import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {PoolModifyLiquidityTest} from "@uniswap/v4-core/src/test/PoolModifyLiquidityTest.sol";
@@ -14,11 +16,12 @@ import {LiquidityAmounts} from "@uniswap/v4-periphery/src/libraries/LiquidityAmo
 
 import {HooklinePot} from "../src/HooklinePot.sol";
 import {HooklineHook} from "../src/HooklineHook.sol";
-import {HooklineToken} from "../src/HooklineToken.sol";
 
 /// @notice Shared deploy logic for script/Deploy.s.sol and the Sepolia fork test, so the test runs the
 ///         exact code path the real deploy uses.
 abstract contract HooklineDeployer {
+    using SafeERC20 for IERC20;
+
     /// @dev Deterministic CREATE2 deployer, same address on every chain (also present in forge tests).
     address internal constant CREATE2_DEPLOYER = 0x4e59b44847b379578588920cA78FbF26c0B4956C;
 
@@ -27,41 +30,46 @@ abstract contract HooklineDeployer {
     IPoolManager internal constant SEPOLIA_POOL_MANAGER = IPoolManager(0xE03A1074c86CFeDd5C142C4F04F1a1536e203543);
     address internal constant SEPOLIA_SWAP_ROUTER = 0x9B6b46e2c869aa39918Db7f52f5557FE577B6eEe; // PoolSwapTest
     address internal constant SEPOLIA_LIQUIDITY_ROUTER = 0x0C478023803a644c94c4CE1C1e7b9A087e411B0A; // PoolModifyLiquidityTest
+    /// @dev Circle USDC on Sepolia (6 decimals). Checked onchain 2026-12-04: symbol "USDC", decimals 6.
+    ///      Faucet: https://faucet.circle.com
+    IERC20 internal constant SEPOLIA_USDC = IERC20(0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238);
 
-    /// @dev Pool: native ETH / HOOK, 0.30% LP fee, tick spacing 60.
+    /// @dev Pool: native ETH / USDC (6 decimals), 0.30% LP fee, tick spacing 60.
     uint24 internal constant LP_FEE = 3000;
     int24 internal constant TICK_SPACING = 60;
-    /// @dev ~1 ETH = 1000 HOOK (1.0001^69060 ≈ 998.6), rounded to the tick spacing.
-    int24 internal constant START_TICK = 69_060;
-    /// @dev Liquidity range around the start price, roughly 0.55x to 1.8x.
-    int24 internal constant TICK_LOWER = 63_060;
-    int24 internal constant TICK_UPPER = 75_060;
+    /// @dev ~1 ETH = 3,000 USDC. Raw price is 3000e6 / 1e18 = 3e-9, so tick = log_1.0001(3e-9) ≈ -196,256,
+    ///      rounded to the tick spacing (1.0001^-196260 * 1e12 ≈ 2,998.9 USDC per ETH).
+    int24 internal constant START_TICK = -196_260;
+    /// @dev Liquidity range around the start price: ~1,646 to ~5,464 USDC per ETH.
+    int24 internal constant TICK_LOWER = -202_260;
+    int24 internal constant TICK_UPPER = -190_260;
 
     uint160 internal constant HOOK_FLAGS = uint160(Hooks.AFTER_SWAP_FLAG | Hooks.AFTER_SWAP_RETURNS_DELTA_FLAG);
 
     struct DeployConfig {
         IPoolManager poolManager;
         PoolModifyLiquidityTest liquidityRouter;
+        IERC20 stable;
         address owner;
         uint256 attemptFeeWei;
         uint24 hookFeePips;
-        uint256 tokenSupply;
         uint256 liquidityEth;
-        uint256 liquidityTokens;
+        uint256 liquidityStable;
     }
 
     struct Deployment {
-        HooklineToken token;
+        IERC20 stable;
         HooklinePot pot;
         HooklineHook hook;
         PoolKey key;
         bytes32 salt;
     }
 
-    /// @dev Must be called by (or broadcast as) `cfg.owner`, who receives the token supply and pays the
-    ///      initial liquidity. Sends `cfg.liquidityEth` (excess is refunded by the router).
+    /// @dev Must be called by (or broadcast as) `cfg.owner`, who pays the initial liquidity: up to
+    ///      `cfg.liquidityEth` ETH (the router refunds the excess) and up to `cfg.liquidityStable` of the
+    ///      stablecoin, which must already be in the caller's wallet.
     function _deployHookline(DeployConfig memory cfg) internal returns (Deployment memory d) {
-        d.token = new HooklineToken(cfg.owner, cfg.tokenSupply);
+        d.stable = cfg.stable;
         d.pot = new HooklinePot(cfg.owner, cfg.attemptFeeWei);
 
         bytes memory args = abi.encode(cfg.poolManager, payable(address(d.pot)), cfg.owner, cfg.hookFeePips);
@@ -72,7 +80,7 @@ abstract contract HooklineDeployer {
 
         d.key = PoolKey({
             currency0: Currency.wrap(address(0)), // native ETH always sorts first
-            currency1: Currency.wrap(address(d.token)),
+            currency1: Currency.wrap(address(cfg.stable)),
             fee: LP_FEE,
             tickSpacing: TICK_SPACING,
             hooks: IHooks(address(d.hook))
@@ -85,9 +93,9 @@ abstract contract HooklineDeployer {
             TickMath.getSqrtPriceAtTick(TICK_LOWER),
             TickMath.getSqrtPriceAtTick(TICK_UPPER),
             cfg.liquidityEth,
-            cfg.liquidityTokens
+            cfg.liquidityStable
         );
-        d.token.approve(address(cfg.liquidityRouter), cfg.liquidityTokens);
+        cfg.stable.forceApprove(address(cfg.liquidityRouter), cfg.liquidityStable);
         cfg.liquidityRouter.modifyLiquidity{value: cfg.liquidityEth}(
             d.key,
             ModifyLiquidityParams({

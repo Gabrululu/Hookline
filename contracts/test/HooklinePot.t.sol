@@ -6,7 +6,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 
 import {HooklinePot} from "../src/HooklinePot.sol";
-import {HooklineToken} from "../src/HooklineToken.sol";
+import {MockERC20} from "solmate/src/test/utils/mocks/MockERC20.sol";
 
 /// @dev A winner wallet that refuses ETH, to check a failed payout rolls back.
 contract RejectsEth {
@@ -19,7 +19,7 @@ contract HooklinePotTest is Test {
     uint256 constant FEE = 0.001 ether;
 
     HooklinePot pot;
-    HooklineToken token;
+    MockERC20 usdc;
     address owner = makeAddr("owner");
     address governor = makeAddr("governor");
     address player = makeAddr("player");
@@ -30,7 +30,7 @@ contract HooklinePotTest is Test {
 
     function setUp() public {
         pot = new HooklinePot(owner, FEE);
-        token = new HooklineToken(owner, 0);
+        usdc = new MockERC20("USD Coin", "USDC", 6);
         vm.prank(owner);
         pot.setGovernor(governor);
         vm.deal(player, 1 ether);
@@ -83,21 +83,18 @@ contract HooklinePotTest is Test {
     function test_release_paysTheAttemptPlayerOnly() public {
         _attempt(other);
         uint256 id = _attempt(player);
-        vm.prank(owner);
-        token.faucet();
-        vm.prank(owner);
-        token.transfer(address(pot), 300 ether);
+        usdc.mint(address(pot), 300e6);
         uint256 before = player.balance;
 
         IERC20[] memory tokens = new IERC20[](1);
-        tokens[0] = IERC20(address(token));
+        tokens[0] = IERC20(address(usdc));
         vm.expectEmit(address(pot));
         emit PayoutReleased(id, player, 2 * FEE);
         vm.prank(governor);
         pot.release(id, 2 * FEE, tokens);
 
         assertEq(player.balance, before + 2 * FEE);
-        assertEq(token.balanceOf(player), 300 ether);
+        assertEq(usdc.balanceOf(player), 300e6);
         assertEq(pot.balance(), 0);
         assertTrue(pot.paid(id));
         assertEq(pot.totalPaidOut(), 2 * FEE);
@@ -180,20 +177,5 @@ contract HooklinePotTest is Test {
     function test_constructorRejectsBadFee() public {
         vm.expectRevert(HooklinePot.ZeroAttemptFee.selector);
         new HooklinePot(owner, 0);
-    }
-
-    // ---------------------------------------------------------- test token
-
-    function test_faucet_cooldown() public {
-        vm.startPrank(player);
-        token.faucet();
-        assertEq(token.balanceOf(player), token.FAUCET_AMOUNT());
-        uint256 availableAt = block.timestamp + token.FAUCET_COOLDOWN();
-        vm.expectRevert(abi.encodeWithSelector(HooklineToken.FaucetCooldown.selector, availableAt));
-        token.faucet();
-        vm.warp(availableAt);
-        token.faucet();
-        assertEq(token.balanceOf(player), 2 * token.FAUCET_AMOUNT());
-        vm.stopPrank();
     }
 }

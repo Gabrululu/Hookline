@@ -33,16 +33,17 @@ contract HooklineForkTest is Test, HooklineDeployer {
         forked = true;
 
         vm.deal(address(this), 10 ether);
+        deal(address(SEPOLIA_USDC), address(this), 1_000e6); // real Circle USDC on the fork
         d = _deployHookline(
             DeployConfig({
                 poolManager: SEPOLIA_POOL_MANAGER,
                 liquidityRouter: PoolModifyLiquidityTest(SEPOLIA_LIQUIDITY_ROUTER),
+                stable: SEPOLIA_USDC,
                 owner: address(this),
                 attemptFeeWei: 0.001 ether,
                 hookFeePips: 10_000,
-                tokenSupply: 1_000_000 ether,
-                liquidityEth: 0.05 ether,
-                liquidityTokens: 50 ether
+                liquidityEth: 0.005 ether,
+                liquidityStable: 15e6
             })
         );
     }
@@ -65,20 +66,22 @@ contract HooklineForkTest is Test, HooklineDeployer {
         assertEq(address(d.hook.poolManager()), address(SEPOLIA_POOL_MANAGER));
 
         // Swap both directions through the real Sepolia PoolSwapTest router.
-        d.token.approve(SEPOLIA_SWAP_ROUTER, type(uint256).max);
-        _swap(true, -0.01 ether, 0.01 ether); // buy HOOK with ETH -> fee in HOOK
-        _swap(false, -5 ether, 0); // sell HOOK for ETH -> fee in ETH
+        SEPOLIA_USDC.approve(SEPOLIA_SWAP_ROUTER, type(uint256).max);
+        _swap(true, -0.001 ether, 0.001 ether); // buy USDC with ETH -> fee in USDC
+        _swap(false, -3e6, 0); // sell 3 USDC for ETH -> fee in ETH
         uint256 ethFee = d.hook.pendingFees(ETH);
         uint256 tokenFee = d.hook.pendingFees(d.key.currency1);
         assertGt(ethFee, 0, "no ETH fee");
-        assertGt(tokenFee, 0, "no HOOK fee");
+        assertGt(tokenFee, 0, "no USDC fee");
 
         Currency[] memory currencies = new Currency[](2);
         currencies[0] = ETH;
         currencies[1] = d.key.currency1;
+        // Compare deltas: on a fork the pot's CREATE address may already hold ETH from other people's tests.
+        uint256 potEthBefore = address(d.pot).balance;
         d.hook.handleHookFees(currencies);
-        assertEq(address(d.pot).balance, ethFee);
-        assertEq(d.token.balanceOf(address(d.pot)), tokenFee);
+        assertEq(address(d.pot).balance - potEthBefore, ethFee);
+        assertEq(SEPOLIA_USDC.balanceOf(address(d.pot)), tokenFee);
 
         // A player pays an attempt; the governor (stand-in for the Bloxchain account) releases it.
         address player = makeAddr("player");
@@ -90,12 +93,12 @@ contract HooklineForkTest is Test, HooklineDeployer {
 
         uint256 prize = address(d.pot).balance;
         IERC20[] memory tokens = new IERC20[](1);
-        tokens[0] = IERC20(address(d.token));
+        tokens[0] = SEPOLIA_USDC;
         vm.prank(governor);
         d.pot.release(id, prize, tokens);
 
         assertEq(player.balance, 1 ether - 0.001 ether + prize);
-        assertEq(d.token.balanceOf(player), tokenFee);
+        assertEq(SEPOLIA_USDC.balanceOf(player), tokenFee);
         assertEq(address(d.pot).balance, 0);
     }
 }

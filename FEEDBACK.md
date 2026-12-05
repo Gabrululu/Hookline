@@ -4,7 +4,7 @@
 
 ## Uniswap v4
 
-What we built: a v4 hook on Sepolia ([`contracts/src/HooklineHook.sol`](contracts/src/HooklineHook.sol)) that takes a fee on every swap of an ETH/HOOK pool and sweeps it into the Hookline pot.
+What we built: a v4 hook on Sepolia ([`contracts/src/HooklineHook.sol`](contracts/src/HooklineHook.sol)) that takes a fee on every swap of an ETH/USDC pool and sweeps it into the Hookline pot.
 
 ### What worked well
 

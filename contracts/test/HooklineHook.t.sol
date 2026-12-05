@@ -11,6 +11,8 @@ import {SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {PoolSwapTest} from "@uniswap/v4-core/src/test/PoolSwapTest.sol";
 import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {MockERC20} from "solmate/src/test/utils/mocks/MockERC20.sol";
 
 import {HooklineDeployer} from "../script/HooklineDeployer.sol";
 import {HooklineHook} from "../src/HooklineHook.sol";
@@ -20,24 +22,28 @@ contract HooklineHookTest is Deployers, HooklineDeployer {
     Currency constant ETH = Currency.wrap(address(0));
 
     Deployment d;
-    Currency hookToken;
+    MockERC20 usdc;
+    Currency stable;
 
     function setUp() public {
         deployFreshManagerAndRouters();
+        // 6-decimal stand-in for USDC; a high address so native ETH (address 0) stays currency0.
+        usdc = new MockERC20("USD Coin", "USDC", 6);
+        usdc.mint(address(this), 1_000_000e6);
         d = _deployHookline(
             DeployConfig({
                 poolManager: manager,
                 liquidityRouter: modifyLiquidityRouter,
+                stable: IERC20(address(usdc)),
                 owner: address(this),
                 attemptFeeWei: 0.001 ether,
                 hookFeePips: FEE_PIPS,
-                tokenSupply: 1_000_000 ether,
                 liquidityEth: 10 ether,
-                liquidityTokens: 10_000 ether
+                liquidityStable: 30_000e6
             })
         );
-        hookToken = d.key.currency1;
-        d.token.approve(address(swapRouter), type(uint256).max);
+        stable = d.key.currency1;
+        usdc.approve(address(swapRouter), type(uint256).max);
     }
 
     // ------------------------------------------------------------ helpers
@@ -82,41 +88,42 @@ contract HooklineHookTest is Deployers, HooklineDeployer {
         assertEq(d.hook.hookFeePips(), FEE_PIPS);
         assertEq(address(d.hook.poolManager()), address(manager));
         assertEq(Currency.unwrap(d.key.currency0), address(0));
+        assertEq(Currency.unwrap(d.key.currency1), address(usdc));
     }
 
     // ----------------------------------------------------- fee on 4 paths
 
-    /// Sell HOOK for ETH, exact input: unspecified = ETH output, fee taken in ETH.
-    function test_exactIn_tokenToEth_feeInEth() public {
-        BalanceDelta delta = _swap(false, -100 ether, 0);
+    /// Sell USDC for ETH, exact input: unspecified = ETH output, fee taken in ETH.
+    function test_exactIn_usdcToEth_feeInEth() public {
+        BalanceDelta delta = _swap(false, -300e6, 0);
         uint256 fee = d.hook.pendingFees(ETH);
         assertGt(fee, 0);
         _assertFee(fee, _abs(delta.amount0()) + fee, FEE_PIPS);
-        assertEq(d.hook.pendingFees(hookToken), 0);
+        assertEq(d.hook.pendingFees(stable), 0);
     }
 
-    /// Buy HOOK with ETH, exact input: unspecified = HOOK output, fee taken in HOOK.
-    function test_exactIn_ethToToken_feeInToken() public {
+    /// Buy USDC with ETH, exact input: unspecified = USDC output, fee taken in USDC.
+    function test_exactIn_ethToUsdc_feeInUsdc() public {
         BalanceDelta delta = _swap(true, -0.1 ether, 0.1 ether);
-        uint256 fee = d.hook.pendingFees(hookToken);
+        uint256 fee = d.hook.pendingFees(stable);
         assertGt(fee, 0);
         _assertFee(fee, _abs(delta.amount1()) + fee, FEE_PIPS);
         assertEq(d.hook.pendingFees(ETH), 0);
     }
 
-    /// Exact ETH out, paying HOOK: unspecified = HOOK input, the trader pays the fee on top.
-    function test_exactOut_tokenToEth_feeInToken() public {
+    /// Exact ETH out, paying USDC: unspecified = USDC input, the trader pays the fee on top.
+    function test_exactOut_usdcToEth_feeInUsdc() public {
         BalanceDelta delta = _swap(false, 0.05 ether, 0);
         assertEq(_abs(delta.amount0()), 0.05 ether, "trader gets the exact output");
-        uint256 fee = d.hook.pendingFees(hookToken);
+        uint256 fee = d.hook.pendingFees(stable);
         assertGt(fee, 0);
         _assertFee(fee, _abs(delta.amount1()) - fee, FEE_PIPS);
     }
 
-    /// Exact HOOK out, paying ETH: unspecified = ETH input, the trader pays the fee on top.
-    function test_exactOut_ethToToken_feeInEth() public {
-        BalanceDelta delta = _swap(true, 50 ether, 1 ether); // router refunds unused ETH
-        assertEq(_abs(delta.amount1()), 50 ether, "trader gets the exact output");
+    /// Exact USDC out, paying ETH: unspecified = ETH input, the trader pays the fee on top.
+    function test_exactOut_ethToUsdc_feeInEth() public {
+        BalanceDelta delta = _swap(true, 150e6, 1 ether); // router refunds unused ETH
+        assertEq(_abs(delta.amount1()), 150e6, "trader gets the exact output");
         uint256 fee = d.hook.pendingFees(ETH);
         assertGt(fee, 0);
         _assertFee(fee, _abs(delta.amount0()) - fee, FEE_PIPS);
@@ -128,38 +135,38 @@ contract HooklineHookTest is Deployers, HooklineDeployer {
         d.hook.setHookFee(pips);
 
         BalanceDelta delta = _swap(true, -int256(amountIn), amountIn);
-        uint256 fee = d.hook.pendingFees(hookToken);
+        uint256 fee = d.hook.pendingFees(stable);
         _assertFee(fee, _abs(delta.amount1()) + fee, pips);
         if (pips == 0) assertEq(fee, 0);
     }
 
     function test_zeroFeeTakesNothing() public {
         d.hook.setHookFee(0);
-        _swap(false, -100 ether, 0);
+        _swap(false, -300e6, 0);
         _swap(true, -0.1 ether, 0.1 ether);
         assertEq(d.hook.pendingFees(ETH), 0);
-        assertEq(d.hook.pendingFees(hookToken), 0);
+        assertEq(d.hook.pendingFees(stable), 0);
     }
 
     // ----------------------------------------------------------- sweeping
 
     function test_anyoneCanSweepFeesToPot() public {
-        _swap(false, -100 ether, 0);
+        _swap(false, -300e6, 0);
         _swap(true, -0.1 ether, 0.1 ether);
         uint256 ethFee = d.hook.pendingFees(ETH);
-        uint256 tokenFee = d.hook.pendingFees(hookToken);
+        uint256 tokenFee = d.hook.pendingFees(stable);
 
         Currency[] memory currencies = new Currency[](2);
         currencies[0] = ETH;
-        currencies[1] = hookToken;
+        currencies[1] = stable;
         vm.prank(makeAddr("stranger"));
         d.hook.handleHookFees(currencies);
 
         assertEq(address(d.pot).balance, ethFee);
-        assertEq(d.token.balanceOf(address(d.pot)), tokenFee);
+        assertEq(usdc.balanceOf(address(d.pot)), tokenFee);
         assertEq(d.pot.totalFeesReceived(), ethFee);
         assertEq(d.hook.pendingFees(ETH), 0);
-        assertEq(d.hook.pendingFees(hookToken), 0);
+        assertEq(d.hook.pendingFees(stable), 0);
     }
 
     function test_sweepWithNothingPendingIsNoop() public {
