@@ -470,12 +470,21 @@ async function main() {
     delete record.commitment;
     saveRecord(record);
   }
-  const expiry = await publicClient.readContract({
-    address: ENS.ethRegistry,
-    abi: ensAbis.registry,
-    functionName: "findExpiry",
-    args: [PARENT_LABEL],
-  });
+  // Public RPCs balance requests across nodes, and one may not have the registration yet: an
+  // expiry of 0 would make the subname registration revert (CannotSetPastExpiry). Wait for it.
+  let expiry = 0n;
+  for (let tries = 0; tries < 20; tries++) {
+    expiry = await publicClient.readContract({
+      address: ENS.ethRegistry,
+      abi: ensAbis.registry,
+      functionName: "findExpiry",
+      args: [PARENT_LABEL],
+    });
+    if (expiry > BigInt(Math.floor(Date.now() / 1000))) break;
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  if (expiry <= BigInt(Math.floor(Date.now() / 1000)))
+    throw new Error(`${PARENT} shows no expiry yet; run the setup again in a minute`);
   record.expiry = new Date(Number(expiry) * 1000).toISOString();
 
   // 6. The banker's own name, owned by the deployer (the agent only edits its delegated texts).

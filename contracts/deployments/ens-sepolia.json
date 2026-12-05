@@ -1,0 +1,25 @@
+{
+  "chainId": 11155111,
+  "parent": "hookline.eth",
+  "banker": "vaultmore.hookline.eth",
+  "transactions": {
+    "mainResolver": "0x806d9d4c52b101429e99dafe27052f3e30d2a3ab38950597675c291dd53bdb80",
+    "winnersResolver": "0x12264aad01c453d7efb297ddbe129454a70b488d211bcfd5a1087a1dd87a9b05",
+    "subregistry": "0xc6aee871408b696907c80926255787232f21152153fc458d77296fdbed7a3ff6",
+    "delegateTextKeys": "0x571b413cd1a35e2fe4124636595f2bac18a73f09bb89282ac7a972124e4b0dec",
+    "mintTestUsdc": "0x9d4d2b1d12c9d9c7dfc1b74928b2691a6d523823f8f7453560547f061e15921c",
+    "approveRegistrar": "0x9649ac7a5f7a2de9bea6ad08a6536cdc9c76d23bf4621f6a5f8c172dad0014ec",
+    "commit": "0xfcef5ab20d64d9f1b5e76a7b6fbecbe199f6e2a8a8e9e10491c34da399591130",
+    "register": "0x518425543e7606864696d35fdaca4c6080f04eb8945367772788fdbb725696c8",
+    "registerBanker": "0x87868c1de012d80da67c44832381cc5118e448988cff6c07e02bc0faef59a859"
+  },
+  "owner": "0x3B0eB4BD67d7243a4DBe684e9c922D9c3919AFbf",
+  "agent": "0x26eEc9aF9A9BB28fB2fA6913f1862c97aFf28bA5",
+  "pot": "0x8620D659E3706fc7f8958DA7dAC6721AA9957ca9",
+  "site": "https://hookline.mintedinpe.workers.dev",
+  "updatedAt": "2026-12-05T09:12:16.582Z",
+  "mainResolver": "0x7078db38E2ce19fe3C459f9b983170c92a6Ddf6d",
+  "winnersResolver": "0x9D2f93941e4b90c945078A0Fa230cB3Eb47585e4",
+  "subregistry": "0x520b284577dF36B07E532d8A867e8AdD0e67FA4A",
+  "expiry": "2027-12-05T09:01:36.000Z"
+}

@@ -1,8 +1,11 @@
 /**
  * End-to-end check of Hookline's ENSv2 setup on a local anvil fork of Sepolia (the real ENSv2 contracts).
  *
- *   anvil --fork-url <sepolia rpc> --gas-limit 300000000 --port 8545
+ *   anvil --fork-url <sepolia rpc> --fork-block-number 12275000 --gas-limit 300000000 --port 8545
  *   node scripts/ens-fork-test.ts
+ *
+ * Fork from before block 12275003, where the real hookline.eth setup started; later forks already hold the
+ * name and the test (with its own owner key) cannot register it.
  *
  * Checks the setup script end to end, resolution through the Universal Resolver, a winner claim and a
  * delegated record update by the agent (allowed), and what Enhanced Access Control refuses the agent:
