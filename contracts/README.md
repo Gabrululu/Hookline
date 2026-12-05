@@ -51,7 +51,25 @@ The v4 addresses come from the Uniswap v4 deployments page. On 2026-12-04 both r
 
 Pool: ETH/USDC, 0.30% LP fee, tick spacing 60, starting price ~3,000 USDC per ETH, liquidity between ~1,650 and ~5,460 USDC per ETH.
 
-Hookline's own deployed addresses are written to `deployments/sepolia.json` by the deploy script (not deployed yet).
+## Hookline on Sepolia
+
+Deployed 2026-12-04 (block 12273300) by `0x3B0eB4BD67d7243a4DBe684e9c922D9c3919AFbf`. Both contracts are verified on Etherscan (source published). Full record: [`deployments/sepolia.json`](deployments/sepolia.json).
+
+| Item | Address / id |
+| --- | --- |
+| HooklineHook | [`0x5d4f55bE034A520BC7FdBf0092Ce5F84c51D0044`](https://sepolia.etherscan.io/address/0x5d4f55bE034A520BC7FdBf0092Ce5F84c51D0044) |
+| HooklinePot | [`0x8620D659E3706fc7f8958DA7dAC6721AA9957ca9`](https://sepolia.etherscan.io/address/0x8620D659E3706fc7f8958DA7dAC6721AA9957ca9) |
+| ETH/USDC pool id | `0x4d584909fcab3c0d2be5b1c22740f17466630cb68fb523bdaa6fafb17e8b2588` |
+
+| Transaction | Hash |
+| --- | --- |
+| Deploy pot | [`0x2798…47e8`](https://sepolia.etherscan.io/tx/0x279839948bc32f54080293ccc826cc92e86d9697706f581636b3d2ed643247e8) |
+| Deploy hook (CREATE2, salt `0x3f99`) | [`0x5c5a…4e46`](https://sepolia.etherscan.io/tx/0x5c5a81d2259204ff02e02d6898abd07d22930d18560c6f860fcb104ab20e4e46) |
+| Initialize pool | [`0xc45e…ca0a`](https://sepolia.etherscan.io/tx/0xc45e551754d8defbfe5b93de81a4300686b898e4cc60e48b820a3bb23277ca0a) |
+| Approve USDC | [`0x0c69…7673`](https://sepolia.etherscan.io/tx/0x0c6982c549bd3aa3e00bb6f2ce44adc17f658e3a3023459cc49dd8f8602c7673) |
+| Add liquidity | [`0x1eca…3140`](https://sepolia.etherscan.io/tx/0x1eca4c6e5f4798a65d3c8b3b0753ce5200aab625e2d48dedd73ce0cf3ba23140) |
+
+The pot's governor is not set yet; it will be the Bloxchain governed account.
 
 ## Develop
 
