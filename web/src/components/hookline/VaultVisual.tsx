@@ -1,22 +1,20 @@
 import { LockKeyhole, Sparkles } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 /** A lightweight metallic vault illustration, drawn entirely in SVG. */
 export function VaultVisual() {
+  const { t } = useI18n();
   return (
-    <div
-      className="relative mx-auto w-full max-w-[30rem]"
-      role="img"
-      aria-label="A futuristic bank vault guarded by Mr. Vaultmore"
-    >
+    <div className="relative mx-auto w-full max-w-[30rem]" role="img" aria-label={t.home.vaultAria}>
       <div
         className="absolute inset-[15%] rounded-full bg-lilac/15 blur-3xl animate-glow"
         aria-hidden="true"
       />
       <div className="absolute left-0 top-10 z-10 flex animate-drift items-center gap-2 rounded-full border border-border bg-popover/85 px-3 py-2 text-[10px] font-bold tracking-[0.14em] text-primary backdrop-blur-md">
-        <Sparkles className="h-3.5 w-3.5" /> AI GUARDED
+        <Sparkles className="h-3.5 w-3.5" /> {t.home.aiGuarded}
       </div>
       <div className="absolute bottom-12 right-0 z-10 flex animate-drift items-center gap-2 rounded-full border border-border bg-popover/85 px-3 py-2 text-[10px] font-bold tracking-[0.14em] text-lilac backdrop-blur-md [animation-delay:-2s]">
-        <LockKeyhole className="h-3.5 w-3.5" /> VAULT LOCKED
+        <LockKeyhole className="h-3.5 w-3.5" /> {t.home.vaultLocked}
       </div>
       <svg
         viewBox="0 0 480 480"

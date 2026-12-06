@@ -61,8 +61,10 @@ export function bankerKv(): KVNamespace {
 export function serverVar(
   name: "ANTHROPIC_API_KEY" | "BANKER_MODEL" | "SEPOLIA_RPC_URL" | "BANKER_AGENT_PRIVATE_KEY",
 ): string | undefined {
+  // Trimmed: a secret pasted or piped in a terminal can carry a trailing newline.
   const value = bindings()[name];
-  return typeof value === "string" && value.length > 0 ? value : undefined;
+  const trimmed = typeof value === "string" ? value.trim() : "";
+  return trimmed.length > 0 ? trimmed : undefined;
 }
 
 /** Per-IP rate limit for a bucket. No-op without the binding (tests, other runtimes). Throws 429. */

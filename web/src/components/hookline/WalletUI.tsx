@@ -25,22 +25,25 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { config, shortAddr } from "@/config/contracts";
 import { useWallet } from "@/lib/wallet";
+import { useI18n } from "@/lib/i18n";
+import { NewHere } from "./BankerChat";
 
 export function ConnectButton() {
   const w = useWallet();
+  const { t } = useI18n();
   if (!w.isConnected || !w.address)
     return (
       <Button
         onClick={() => w.setConnectOpen(true)}
         className="h-10 bg-aurora font-semibold text-primary-foreground shadow-aurora"
       >
-        <Wallet className="h-4 w-4" /> Connect
+        <Wallet className="h-4 w-4" /> {t.wallet.connect}
       </Button>
     );
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="secondary" className="h-10 gap-2" aria-label="Wallet menu">
+        <Button variant="secondary" className="h-10 gap-2" aria-label={t.wallet.menu}>
           <span
             className={`h-2 w-2 rounded-full ${w.isWrongChain ? "bg-destructive" : "bg-success"}`}
           />
@@ -49,15 +52,15 @@ export function ConnectButton() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel>
-          {w.isReviewer ? "Reviewer wallet" : "Player wallet"} ·{" "}
-          {w.isWrongChain ? "Wrong network" : config.chainName}
+          {w.isReviewer ? t.wallet.reviewer : t.wallet.player} ·{" "}
+          {w.isWrongChain ? t.wallet.wrongNetwork : config.chainName}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => w.setConnectOpen(true)}>
-          <User className="h-4 w-4" /> Switch wallet
+          <User className="h-4 w-4" /> {t.wallet.switchWallet}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={w.disconnect}>
-          <LogOut className="h-4 w-4" /> Disconnect
+          <LogOut className="h-4 w-4" /> {t.wallet.disconnect}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -66,42 +69,30 @@ export function ConnectButton() {
 
 export function ConnectDialog() {
   const w = useWallet();
-  const mockOpts = [
-    {
-      id: "player",
-      icon: User,
-      title: "Player wallet",
-      desc: "Chat with the banker and try to break it.",
-    },
-    {
-      id: "reviewer",
-      icon: ShieldCheck,
-      title: "Reviewer wallet",
-      desc: "Can release or cancel a queued payout.",
-    },
-    {
-      id: "wrongchain",
-      icon: AlertTriangle,
-      title: "Wallet on another network",
-      desc: "See what happens if you're not on Sepolia.",
-    },
-  ];
+  const { t } = useI18n();
+  const mockOpts = (
+    [
+      ["player", User],
+      ["reviewer", ShieldCheck],
+      ["wrongchain", AlertTriangle],
+    ] as const
+  ).map(([id, icon]) => ({ id, icon, title: t.wallet.mock[id][0], desc: t.wallet.mock[id][1] }));
   const live = w.mode === "live";
   return (
     <Dialog open={w.connectOpen} onOpenChange={w.setConnectOpen}>
       <DialogContent className="max-w-sm rounded-3xl border-border bg-popover">
         <DialogHeader>
-          <DialogTitle>Connect a wallet</DialogTitle>
+          <DialogTitle>{t.wallet.dialogTitle}</DialogTitle>
           <DialogDescription>
             {live
-              ? `Use a browser wallet on ${config.chainName}. Attempts cost ${config.attemptFeeEth} test ETH plus gas.`
-              : "Demo mode: pick a test wallet. No real wallet or money is used."}
+              ? `${t.wallet.whatIs} ${t.wallet.dialogLive(config.chainName, config.attemptFeeEth)}`
+              : t.wallet.dialogMock}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-2">
           {live && w.options.length === 0 && (
             <p className="rounded-xl border border-border bg-secondary/50 p-3 text-sm text-muted-foreground">
-              No browser wallet found. Install one (for example MetaMask or Rabby), then reload.
+              {t.wallet.noWallet}
             </p>
           )}
           {live
@@ -134,6 +125,7 @@ export function ConnectDialog() {
                 </button>
               ))}
         </div>
+        {live && <NewHere />}
       </DialogContent>
     </Dialog>
   );
@@ -142,6 +134,7 @@ export function ConnectDialog() {
 /** Bottom sheet that imitates a wallet's "confirm transaction" screen. */
 export function TxSheet() {
   const w = useWallet();
+  const { t } = useI18n();
   const tx = w.pendingTx;
   return (
     <Drawer
@@ -158,29 +151,31 @@ export function TxSheet() {
           </DrawerHeader>
           <dl className="mx-4 grid gap-2 rounded-xl border border-border bg-secondary/40 p-4 text-sm">
             <div className="flex justify-between">
-              <dt className="text-muted-foreground">Network</dt>
-              <dd>{config.chainName} testnet</dd>
+              <dt className="text-muted-foreground">{t.wallet.network}</dt>
+              <dd>
+                {config.chainName} ({t.wallet.testnet})
+              </dd>
             </div>
             {tx?.value && (
               <div className="flex justify-between">
-                <dt className="text-muted-foreground">Cost</dt>
+                <dt className="text-muted-foreground">{t.wallet.cost}</dt>
                 <dd className="font-semibold">{tx.value}</dd>
               </div>
             )}
             <div className="flex justify-between">
-              <dt className="text-muted-foreground">Network fee</dt>
-              <dd>~0.0002 test ETH</dd>
+              <dt className="text-muted-foreground">{t.wallet.networkFee}</dt>
+              <dd>~0.0002 {t.common.testEth}</dd>
             </div>
           </dl>
           <DrawerFooter className="grid grid-cols-2 gap-2">
             <Button variant="secondary" className="h-12" onClick={() => w.answerTx(false)}>
-              Reject
+              {t.wallet.reject}
             </Button>
             <Button
               className="h-12 bg-aurora text-primary-foreground"
               onClick={() => w.answerTx(true)}
             >
-              Confirm
+              {t.wallet.confirm}
             </Button>
           </DrawerFooter>
         </div>
@@ -191,16 +186,15 @@ export function TxSheet() {
 
 export function ChainBanner() {
   const w = useWallet();
+  const { t } = useI18n();
   if (!w.isWrongChain) return null;
   return (
     <div role="alert" className="border-b border-destructive/40 bg-destructive/15">
       <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2 text-sm">
         <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
-        <span className="min-w-0 flex-1">
-          You're on the wrong network. Hookline only runs on {config.chainName}.
-        </span>
+        <span className="min-w-0 flex-1">{t.wallet.wrongNetworkBanner(config.chainName)}</span>
         <Button size="sm" variant="destructive" onClick={w.switchToSepolia}>
-          Switch to {config.chainName}
+          {t.common.switchTo(config.chainName)}
         </Button>
       </div>
     </div>

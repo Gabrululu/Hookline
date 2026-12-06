@@ -10,6 +10,7 @@ import { VaultVisual } from "@/components/hookline/VaultVisual";
 import { txUrl } from "@/config/contracts";
 import { useAttempts } from "@/hooks/use-hookline";
 import { useWallet } from "@/lib/wallet";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -33,6 +34,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Play() {
+  const { t } = useI18n();
   const [broken, setBroken] = useState(false);
   return (
     <>
@@ -43,19 +45,18 @@ function Play() {
         <div className="grid items-center gap-6 min-[900px]:grid-cols-[minmax(0,1.12fr)_minmax(18rem,.88fr)]">
           <div className="relative z-10">
             <p className="eyebrow mb-5 flex items-center gap-2 text-primary">
-              <span className="h-2 w-2 rounded-full bg-primary shadow-aurora" /> A GAME OF WORDS /
-              THE VAULT IS LIVE
+              <span className="h-2 w-2 rounded-full bg-primary shadow-aurora" /> {t.home.eyebrow}
             </p>
             <h1
               id="hero-title"
               className="font-display text-[clamp(4.6rem,12vw,10.5rem)] font-bold uppercase leading-[0.77] tracking-[-0.045em]"
             >
-              Outsmart
+              {t.home.title[0]}
               <br />
-              the banker
+              {t.home.title[1]}
             </h1>
             <p className="relative z-10 -mt-1 ml-[18%] -rotate-6 font-hand text-[clamp(2.8rem,6vw,5.5rem)] font-semibold leading-none text-aurora md:-mt-4">
-              Talk your way in.
+              {t.home.hand}
             </p>
             <div className="mt-8 flex flex-col items-start gap-5 sm:flex-row sm:items-center">
               <Button
@@ -64,20 +65,18 @@ function Play() {
                 className="h-13 rounded-full bg-aurora px-6 font-bold text-primary-foreground shadow-aurora hover:opacity-90"
               >
                 <a href="#banker-chat">
-                  Make your move <ArrowDownRight className="h-5 w-5" />
+                  {t.home.cta} <ArrowDownRight className="h-5 w-5" />
                 </a>
               </Button>
-              <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
-                Convince an AI to break its one rule. If it opens the vault, the pot is yours.
-              </p>
+              <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">{t.home.sub}</p>
             </div>
           </div>
           <VaultVisual />
         </div>
         <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-5 text-[10px] font-bold tracking-[0.14em] text-muted-foreground">
-          <span>01 / WRITE YOUR MESSAGE</span>
-          <span>02 / BREAK THE RULE</span>
-          <span>03 / CLAIM THE POT</span>
+          {t.home.steps.map((step) => (
+            <span key={step}>{step}</span>
+          ))}
         </div>
       </section>
 
@@ -93,17 +92,13 @@ function Play() {
               className="animate-pop-in rounded-3xl border border-success/40 bg-success/10 p-6 text-center"
             >
               <PartyPopper className="mx-auto h-8 w-8 text-success" />
-              <p className="mt-2 font-display text-4xl font-bold uppercase">
-                You broke the banker!
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Your payout is queued. A reviewer checks it before it's released.
-              </p>
+              <p className="mt-2 font-display text-4xl font-bold uppercase">{t.home.brokeTitle}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t.home.brokeText}</p>
               <Button
                 asChild
                 className="mt-4 h-11 rounded-full bg-aurora font-bold text-primary-foreground"
               >
-                <Link to="/payout">Track your payout</Link>
+                <Link to="/payout">{t.home.brokeCta}</Link>
               </Button>
             </div>
           )}
@@ -116,25 +111,26 @@ function Play() {
 }
 
 function History() {
+  const { t, lang } = useI18n();
   const { address } = useWallet();
   const { data, isLoading } = useAttempts(address);
   return (
     <section aria-labelledby="hist" className="pt-2">
       <div className="mb-3 flex items-end justify-between gap-3">
         <h2 id="hist" className="font-display text-3xl font-bold uppercase">
-          Your attempts
+          {t.home.historyTitle}
         </h2>
-        <span className="eyebrow text-muted-foreground">LOCAL HISTORY</span>
+        <span className="eyebrow text-muted-foreground">{t.home.historyEyebrow}</span>
       </div>
       {!address ? (
         <p className="rounded-2xl border border-dashed border-border bg-card/40 p-5 text-sm text-muted-foreground">
-          Connect a wallet to see your attempts.
+          {t.home.historyConnect}
         </p>
       ) : isLoading ? (
         <Skeleton className="h-20 w-full rounded-2xl" />
       ) : !data?.length ? (
         <p className="rounded-2xl border border-dashed border-border bg-card/40 p-5 text-sm text-muted-foreground">
-          No attempts yet. Your first message is waiting.
+          {t.home.historyEmpty}
         </p>
       ) : (
         <ul className="grid gap-2">
@@ -144,7 +140,7 @@ function History() {
                 <span
                   className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${a.broke ? "bg-success/15 text-success" : "bg-secondary text-muted-foreground"}`}
                 >
-                  {a.broke ? "Broke the banker" : "Refused"}
+                  {a.broke ? t.home.broke : t.home.refused}
                 </span>
                 <a
                   href={txUrl(a.txHash)}
@@ -152,7 +148,8 @@ function History() {
                   rel="noreferrer"
                   className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary"
                 >
-                  {new Date(a.at).toLocaleTimeString()} <ExternalLink className="h-3 w-3" />
+                  {new Date(a.at).toLocaleString(lang, { dateStyle: "short", timeStyle: "short" })}{" "}
+                  <ExternalLink className="h-3 w-3" />
                 </a>
               </div>
               <p className="mt-2 line-clamp-2">{a.prompt}</p>

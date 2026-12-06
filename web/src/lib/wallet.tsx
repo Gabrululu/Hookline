@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
+import { useI18n } from "@/lib/i18n";
 import { WagmiProvider, useAccount, useConnect, useDisconnect, useSwitchChain } from "wagmi";
 import { config } from "@/config/contracts";
 import { wagmiConfig } from "@/lib/chain";
@@ -112,6 +113,7 @@ function MockWalletProvider({ children }: { children: ReactNode }) {
 }
 
 function LiveWalletInner({ children }: { children: ReactNode }) {
+  const { t, errorText } = useI18n();
   const account = useAccount();
   const { connectors, connect, isPending } = useConnect();
   const { disconnect } = useDisconnect();
@@ -122,10 +124,10 @@ function LiveWalletInner({ children }: { children: ReactNode }) {
     () =>
       connectors.map((c) => ({
         id: c.uid,
-        name: c.name === "Injected" ? "Browser wallet" : c.name,
+        name: c.name === "Injected" ? t.wallet.browserWallet : c.name,
         icon: c.icon,
       })),
-    [connectors],
+    [connectors, t],
   );
   const address = account.address ?? null;
   const chainId = account.chainId ?? null;
@@ -148,10 +150,8 @@ function LiveWalletInner({ children }: { children: ReactNode }) {
         {
           onSuccess: () => setConnectOpen(false),
           onError: (e) =>
-            toast.error("Could not connect", {
-              description: /provider not found/i.test(e.message)
-                ? "No browser wallet found. Install one, then reload."
-                : (e.message.split(/\r?\n/)[0] ?? "Please try again."),
+            toast.error(t.wallet.couldNotConnect, {
+              description: /provider not found/i.test(e.message) ? t.wallet.noWallet : errorText(e),
             }),
         },
       );

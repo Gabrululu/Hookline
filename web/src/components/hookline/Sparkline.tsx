@@ -2,9 +2,11 @@
 export function Sparkline({
   data,
   className = "h-12 w-full",
+  label,
 }: {
   data: number[];
   className?: string;
+  label: string;
 }) {
   if (data.length < 2) return null;
   const min = Math.min(...data),
@@ -19,7 +21,7 @@ export function Sparkline({
       preserveAspectRatio="none"
       className={className}
       role="img"
-      aria-label="Pot size over time, trending up"
+      aria-label={label}
     >
       <defs>
         <linearGradient id="spark" x1="0" x2="0" y1="0" y2="1">

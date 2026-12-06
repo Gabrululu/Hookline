@@ -37,6 +37,7 @@ import {
   writeContract,
 } from "wagmi/actions";
 import { abis, config, poolKey, sepoliaInfra } from "@/config/contracts";
+import { fromJson } from "@/lib/bloxchain/json";
 import { claimMessage } from "@/lib/ens/claim";
 import { ensAbis } from "@/lib/ens/policy";
 import { wagmiConfig } from "@/lib/chain";
@@ -304,8 +305,10 @@ export class LiveApi implements HooklineApi {
           await new Promise((r) => setTimeout(r, 3000));
           continue;
         }
-        throw new Error(
-          `${e instanceof Error ? e.message : "The banker did not answer"}. Your attempt is paid (tx ${hash.slice(0, 10)}…); sending the same message again will not charge you twice.`,
+        // The UI adds a translated "you're paid, send it again" note from paidTx.
+        throw Object.assign(
+          new Error(e instanceof Error ? e.message : "The banker did not answer"),
+          { paidTx: hash },
         );
       }
     }
@@ -325,10 +328,11 @@ export class LiveApi implements HooklineApi {
   /** Reviewer signs the approve/cancel meta-transaction; the server relays it to the governed account. */
   private async review(id: string, action: "approve" | "cancel"): Promise<Payout> {
     const reviewer = requireAccount(getAccount(wagmiConfig).address ?? "");
-    const { typedData } = await api<{ typedData: Parameters<typeof signTypedData>[1] }>(
-      "/api/banker/review",
-      { method: "POST", body: JSON.stringify({ id, action, reviewer }) },
-    );
+    const res = await api<{ typedData: unknown }>("/api/banker/review", {
+      method: "POST",
+      body: JSON.stringify({ id, action, reviewer }),
+    });
+    const typedData = fromJson<Parameters<typeof signTypedData>[1]>(JSON.stringify(res.typedData));
     let signature: Hex;
     try {
       signature = await signTypedData(wagmiConfig, { ...typedData, account: reviewer });

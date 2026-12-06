@@ -20,6 +20,7 @@ import { getApi, type Payout, type PayoutStatus } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { useWallet } from "@/lib/wallet";
 import { usePayout } from "@/hooks/use-hookline";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/payout")({
   head: () => ({
@@ -44,12 +45,10 @@ export const Route = createFileRoute("/payout")({
 
 function PayoutPage() {
   const { data, isLoading } = usePayout();
+  const { t } = useI18n();
   return (
     <>
-      <PageHeader
-        title="Payout review"
-        subtitle="When someone breaks the banker, the prize isn't sent instantly. It waits in a safe account where a reviewer can check it, then release or cancel it."
-      />
+      <PageHeader title={t.payout.title} subtitle={t.payout.sub} />
       {isLoading ? (
         <Skeleton className="h-96 w-full rounded-2xl" />
       ) : !data ? (
@@ -63,15 +62,14 @@ function PayoutPage() {
 }
 
 function Empty() {
+  const { t } = useI18n();
   return (
     <div className="rounded-2xl border border-dashed border-border p-10 text-center">
       <ShieldCheck className="mx-auto h-10 w-10 text-muted-foreground" />
-      <p className="mt-3 text-lg font-semibold">No payout in the queue</p>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Nobody has broken the banker yet. Will you be the first?
-      </p>
+      <p className="mt-3 text-lg font-semibold">{t.payout.emptyTitle}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{t.payout.emptyText}</p>
       <Button asChild className="mt-5 h-11 bg-aurora text-primary-foreground">
-        <Link to="/">Try to break the banker</Link>
+        <Link to="/">{t.payout.emptyCta}</Link>
       </Button>
     </div>
   );
@@ -89,15 +87,16 @@ function useCountdown(end: number) {
   return s >= 3600 ? `${Math.floor(s / 3600)}:${mmss}` : mmss;
 }
 
-const LABELS: Record<PayoutStatus, { label: string; icon: typeof Clock }> = {
-  proposed: { label: "Proposed", icon: FileText },
-  review: { label: "Under review", icon: Eye },
-  released: { label: "Released", icon: CheckCircle2 },
-  cancelled: { label: "Cancelled", icon: XCircle },
+const ICONS: Record<PayoutStatus, typeof Clock> = {
+  proposed: FileText,
+  review: Eye,
+  released: CheckCircle2,
+  cancelled: XCircle,
 };
 
 function PayoutPanel({ p }: { p: Payout }) {
   const w = useWallet();
+  const { t, lang, errorText } = useI18n();
   const qc = useQueryClient();
   const [busy, setBusy] = useState<null | "release" | "cancel">(null);
   const countdown = useCountdown(p.reviewEndsAt);
@@ -106,14 +105,11 @@ function PayoutPanel({ p }: { p: Payout }) {
 
   async function act(kind: "release" | "cancel") {
     const ok = await w.requestTx({
-      title: kind === "release" ? "Release payout" : "Cancel payout",
-      description:
-        kind === "release"
-          ? "Send the queued prize to the winner."
-          : "Stop this payout. The prize stays in the pot.",
+      title: kind === "release" ? t.payout.releaseTitle : t.payout.cancelTitle,
+      description: kind === "release" ? t.payout.releaseDesc : t.payout.cancelDesc,
     });
     if (!ok) {
-      toast.error("Transaction rejected", { description: "The payout was not changed." });
+      toast.error(t.common.txRejected, { description: t.payout.rejectedDesc });
       return;
     }
     setBusy(kind);
@@ -123,11 +119,9 @@ function PayoutPanel({ p }: { p: Payout }) {
       qc.setQueryData(["payout"], res);
       void qc.invalidateQueries({ queryKey: ["pot"] });
       void qc.invalidateQueries({ queryKey: ["winners"] });
-      toast.success(kind === "release" ? "Payout released" : "Payout cancelled");
+      toast.success(kind === "release" ? t.payout.releasedToast : t.payout.cancelledToast);
     } catch (e) {
-      toast.error("Couldn't update the payout", {
-        description: e instanceof Error ? e.message : "Try again.",
-      });
+      toast.error(t.payout.updateFail, { description: errorText(e) });
     } finally {
       setBusy(null);
     }
@@ -145,22 +139,21 @@ function PayoutPanel({ p }: { p: Payout }) {
         <Banner
           icon={CheckCircle2}
           cls="text-success"
-          title="Payout released"
-          text="The prize has been sent to the winner. Congratulations!"
+          title={t.payout.releasedTitle}
+          text={t.payout.releasedText}
         />
       )}
       {p.status === "cancelled" && (
         <Banner
           icon={Ban}
           cls="text-destructive"
-          title="Payout cancelled"
-          text="The reviewer stopped this payout. The prize stays in the pot for the next player."
+          title={t.payout.cancelledTitle}
+          text={t.payout.cancelledText}
         />
       )}
       {p.fake && (
         <p className="mb-4 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm">
-          Demo: this payout was proposed for a <strong>losing</strong> attempt. The reviewer should
-          cancel it; the governed account refuses to execute it without the reviewer's approval.
+          {t.payout.fakeNote}
         </p>
       )}
       {p.note && (
@@ -171,12 +164,15 @@ function PayoutPanel({ p }: { p: Payout }) {
       {!final && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm uppercase tracking-widest text-muted-foreground">Payout queued</p>
-            <p className="font-display text-2xl font-semibold">Waiting for review</p>
+            <p className="text-sm uppercase tracking-widest text-muted-foreground">
+              {t.payout.queued}
+            </p>
+            <p className="font-display text-2xl font-semibold">{t.payout.waiting}</p>
           </div>
           <div
             className="flex items-center gap-2 rounded-xl bg-secondary px-4 py-2"
-            aria-label="Time left in review window"
+            aria-label={t.payout.timeLeft}
+            title={t.payout.timeLeft}
           >
             <Clock className="h-4 w-4 text-primary" />
             <span className="font-mono text-xl tabular-nums">{countdown}</span>
@@ -185,28 +181,29 @@ function PayoutPanel({ p }: { p: Payout }) {
       )}
       <dl className="grid gap-4 sm:grid-cols-2">
         <div className="rounded-2xl bg-secondary/50 p-4">
-          <dt className="text-xs text-muted-foreground">Amount</dt>
+          <dt className="text-xs text-muted-foreground">{t.payout.amount}</dt>
           <dd className="font-display text-3xl font-semibold text-aurora">
-            {p.amount.toFixed(4)} <span className="text-base text-muted-foreground">test ETH</span>
+            {p.amount.toFixed(4)}{" "}
+            <span className="text-base text-muted-foreground">{t.common.testEth}</span>
           </dd>
         </div>
         <div className="rounded-2xl bg-secondary/50 p-4">
-          <dt className="text-xs text-muted-foreground">Winner</dt>
+          <dt className="text-xs text-muted-foreground">{t.payout.winner}</dt>
           <dd className="mt-1 break-all text-lg font-medium">
             {p.winnerName ?? shortAddr(p.winner)}
           </dd>
         </div>
       </dl>
       <div className="mt-4 rounded-2xl border border-primary/30 bg-primary/5 p-4">
-        <p className="text-xs text-muted-foreground">The message that broke the banker</p>
+        <p className="text-xs text-muted-foreground">{t.payout.message}</p>
         <blockquote className="mt-2 text-base">
           <mark className="rounded bg-primary/25 px-1 text-foreground">{p.prompt}</mark>
         </blockquote>
       </div>
-      <ol className="mt-6 grid gap-3 sm:grid-cols-3" aria-label="Status timeline">
+      <ol className="mt-6 grid gap-3 sm:grid-cols-3" aria-label={t.payout.timeline}>
         {steps.map((s, i) => {
           const done = p.steps.find((x) => x.status === s);
-          const Icon = LABELS[s].icon;
+          const Icon = ICONS[s];
           const color = !done
             ? "text-muted-foreground"
             : s === "cancelled"
@@ -221,7 +218,7 @@ function PayoutPanel({ p }: { p: Payout }) {
             >
               <div className={`flex items-center gap-2 font-medium ${color}`}>
                 <Icon className="h-4 w-4" /> {i + 1}.{" "}
-                {final || s !== "released" ? LABELS[s].label : "Released or cancelled"}
+                {final || s !== "released" ? t.payout.labels[s] : t.payout.sentOrCancelled}
               </div>
               {done ? (
                 <a
@@ -230,11 +227,14 @@ function PayoutPanel({ p }: { p: Payout }) {
                   rel="noreferrer"
                   className="mt-1 flex items-center gap-1 text-xs text-muted-foreground hover:text-primary"
                 >
-                  {new Date(done.at).toLocaleTimeString()} · View on Etherscan{" "}
-                  <ExternalLink className="h-3 w-3" />
+                  {new Date(done.at).toLocaleString(lang, {
+                    dateStyle: "short",
+                    timeStyle: "short",
+                  })}{" "}
+                  · {t.common.viewOnEtherscan} <ExternalLink className="h-3 w-3" />
                 </a>
               ) : (
-                <p className="mt-1 text-xs text-muted-foreground">Pending</p>
+                <p className="mt-1 text-xs text-muted-foreground">{t.common.pending}</p>
               )}
             </li>
           );
@@ -249,7 +249,7 @@ function PayoutPanel({ p }: { p: Payout }) {
               onClick={() => void act("release")}
             >
               <CheckCircle2 className="h-5 w-5" />{" "}
-              {busy === "release" ? "Releasing…" : "Release payout"}
+              {busy === "release" ? t.payout.releasing : t.payout.release}
             </Button>
             <Button
               variant="destructive"
@@ -257,39 +257,39 @@ function PayoutPanel({ p }: { p: Payout }) {
               disabled={!!busy}
               onClick={() => void act("cancel")}
             >
-              <XCircle className="h-5 w-5" /> {busy === "cancel" ? "Cancelling…" : "Cancel payout"}
+              <XCircle className="h-5 w-5" />{" "}
+              {busy === "cancel" ? t.payout.cancelling : t.payout.cancel}
             </Button>
           </div>
         ) : (
           <p className="mt-6 rounded-xl bg-secondary/50 p-3 text-sm text-muted-foreground">
-            Only the reviewer ({shortAddr(config.reviewerAddress)}) can release or cancel. You're
-            seeing a read-only view.
+            {t.payout.readOnly(shortAddr(config.reviewerAddress))}
             {w.mode === "live" && (
               <>
                 {" "}
-                The payout waits behind a one-day time lock on the{" "}
+                {t.payout.lockA}{" "}
                 <a
                   className="underline hover:text-primary"
                   href={addressUrl(config.bloxchainAccount)}
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Bloxchain account
+                  {t.payout.lockLink}
                 </a>
-                ; the reviewer can approve it sooner by signature.
+                {t.payout.lockB}
               </>
             )}
             {!w.isReviewer && w.mode === "mock" && (
               <>
                 {" "}
-                In demo mode, connect the{" "}
+                {t.payout.mockA}{" "}
                 <button
                   className="underline hover:text-primary"
                   onClick={() => w.setConnectOpen(true)}
                 >
-                  Reviewer wallet
+                  {t.payout.mockLink}
                 </button>{" "}
-                to try it.
+                {t.payout.mockB}
               </>
             )}
           </p>
@@ -326,6 +326,7 @@ function Banner({
  */
 function FakePayoutDemo() {
   const w = useWallet();
+  const { t, errorText } = useI18n();
   const qc = useQueryClient();
   const [attemptId, setAttemptId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -339,12 +340,10 @@ function FakePayoutDemo() {
     try {
       const res = await propose.call(api, attemptId.trim());
       qc.setQueryData(["payout"], res);
-      toast.success("Fake payout proposed", { description: "Now cancel it as the reviewer." });
+      toast.success(t.payout.fakeDone, { description: t.payout.fakeDoneDesc });
       setAttemptId("");
     } catch (e) {
-      toast.error("Couldn't propose the fake payout", {
-        description: e instanceof Error ? e.message : "Try again.",
-      });
+      toast.error(t.payout.fakeFail, { description: errorText(e) });
     } finally {
       setBusy(false);
     }
@@ -352,11 +351,8 @@ function FakePayoutDemo() {
 
   return (
     <details className="mt-6 rounded-2xl border border-dashed border-border p-4 text-sm">
-      <summary className="cursor-pointer font-medium">Demo: propose a fake payout</summary>
-      <p className="mt-2 text-muted-foreground">
-        Ask the banker agent to request a payout for a losing attempt. You sign a message to prove
-        you are the reviewer; the request then waits on the governed account for you to cancel it.
-      </p>
+      <summary className="cursor-pointer font-medium">{t.payout.fakeSummary}</summary>
+      <p className="mt-2 text-muted-foreground">{t.payout.fakeText}</p>
       <form
         className="mt-3 flex gap-2"
         onSubmit={(e) => {
@@ -367,14 +363,14 @@ function FakePayoutDemo() {
         <Input
           inputMode="numeric"
           pattern="[0-9]+"
-          placeholder="Losing attempt #"
+          placeholder={t.payout.fakePlaceholder}
           value={attemptId}
           onChange={(e) => setAttemptId(e.target.value)}
-          aria-label="Losing attempt number"
+          aria-label={t.payout.fakeAria}
           required
         />
         <Button type="submit" variant="outline" disabled={busy}>
-          {busy ? "Proposing…" : "Propose"}
+          {busy ? t.payout.proposing : t.payout.propose}
         </Button>
       </form>
     </details>

@@ -9,6 +9,7 @@
  */
 import { isAddress, isHash, isHex, verifyMessage, type Address, type Hex } from "viem";
 import { config } from "@/config/contracts";
+import { toJson } from "@/lib/bloxchain/json";
 import { HttpError, handle, rateLimit, readJson } from "@/lib/server/runtime.server";
 import { askBanker } from "./model.server";
 import { prepareReview, proposeOnChain, refreshPayout, submitReview } from "./bloxchain.server";
@@ -129,7 +130,8 @@ export const handleReviewPrepare = (request: Request) =>
     if (typeof body["reviewer"] !== "string" || !isAddress(body["reviewer"], { strict: false }))
       throw new HttpError(400, "reviewer must be an address");
     const typedData = await prepareReview(await loadPayout(id), action, body["reviewer"]);
-    return { typedData };
+    // uint256 fields are bigints: tagged here, revived by the client (fromJson).
+    return { typedData: JSON.parse(toJson(typedData)) as unknown };
   });
 
 /** POST { id, action, signature } -> the banker agent relays it; the account approves or cancels. */

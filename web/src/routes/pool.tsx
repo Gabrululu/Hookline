@@ -12,6 +12,7 @@ import { config, shortAddr, txUrl } from "@/config/contracts";
 import { getApi } from "@/lib/api";
 import { useWallet } from "@/lib/wallet";
 import { usePool } from "@/hooks/use-hookline";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/pool")({
   head: () => ({
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/pool")({
       {
         name: "description",
         content:
-          "Every swap in the Hookline Uniswap v4 pool sends a share of its fee into the pot. Try a test swap.",
+          "A Uniswap v4 hook adds a 1% fee to every swap in the Hookline pool and sends it into the pot. Try a test swap.",
       },
       { property: "og:title", content: "How the pot fills — Hookline" },
       {
@@ -34,65 +35,54 @@ export const Route = createFileRoute("/pool")({
   component: PoolPage,
 });
 
-const STEPS = [
-  {
-    icon: Repeat,
-    title: "People trade",
-    text: "Swappers trade test tokens in a Uniswap v4 pool and pay a small fee.",
-  },
-  {
-    icon: Landmark,
-    title: "The hook takes a share",
-    text: "A tiny program attached to the pool (a “hook”) sets aside part of each fee.",
-  },
-  {
-    icon: Vault,
-    title: "The pot grows",
-    text: "That share flows straight into the pot the banker guards.",
-  },
-];
+const STEP_ICONS = [Repeat, Landmark, Vault] as const;
 
 function PoolPage() {
   const { data } = usePool();
+  const { t, lang } = useI18n();
   return (
     <>
-      <PageHeader
-        title="How the pot fills"
-        subtitle="Nobody deposits the prize by hand. It grows on its own every time someone trades."
-      />
+      <PageHeader title={t.pool.title} subtitle={t.pool.sub} />
       <section
-        aria-label="How it works"
+        aria-label={t.pool.stepsAria}
         className="grid items-stretch gap-3 md:grid-cols-[1fr_auto_1fr_auto_1fr]"
       >
-        {STEPS.flatMap((s, i) => [
-          <div key={s.title} className="rounded-3xl border border-border bg-card p-5">
-            <div className="grid h-11 w-11 place-items-center rounded-xl bg-primary/15 text-primary">
-              <s.icon className="h-5 w-5" />
-            </div>
-            <p className="mt-3 text-xs text-muted-foreground">Step {i + 1}</p>
-            <h2 className="font-semibold">{s.title}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{s.text}</p>
-          </div>,
-          i < 2 ? (
-            <div key={`a${i}`} className="grid place-items-center text-primary" aria-hidden="true">
-              <ArrowDown className="h-5 w-5 md:hidden" />
-              <ArrowRight className="hidden h-5 w-5 md:block" />
-            </div>
-          ) : null,
-        ])}
+        {t.pool.steps.flatMap(([title, text], i) => {
+          const Icon = STEP_ICONS[i] ?? Vault;
+          return [
+            <div key={title} className="rounded-3xl border border-border bg-card p-5">
+              <div className="grid h-11 w-11 place-items-center rounded-xl bg-primary/15 text-primary">
+                <Icon className="h-5 w-5" />
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">{t.pool.step(i + 1)}</p>
+              <h2 className="font-semibold">{title}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{text}</p>
+            </div>,
+            i < 2 ? (
+              <div
+                key={`a${i}`}
+                className="grid place-items-center text-primary"
+                aria-hidden="true"
+              >
+                <ArrowDown className="h-5 w-5 md:hidden" />
+                <ArrowRight className="hidden h-5 w-5 md:block" />
+              </div>
+            ) : null,
+          ];
+        })}
       </section>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <div className="grid content-start gap-6">
           <PotHero />
           <dl className="grid grid-cols-2 gap-3">
             <div className="rounded-3xl border border-border bg-card p-4">
-              <dt className="text-xs text-muted-foreground">Pool size (TVL)</dt>
+              <dt className="text-xs text-muted-foreground">{t.pool.tvl}</dt>
               <dd className="text-2xl font-semibold tabular-nums">
-                {data ? `$${data.tvl.toLocaleString()}` : <Skeleton className="h-8 w-24" />}
+                {data ? `$${data.tvl.toLocaleString(lang)}` : <Skeleton className="h-8 w-24" />}
               </dd>
             </div>
             <div className="rounded-3xl border border-border bg-card p-4">
-              <dt className="text-xs text-muted-foreground">Fees sent to pot</dt>
+              <dt className="text-xs text-muted-foreground">{t.pool.fees}</dt>
               <dd className="text-2xl font-semibold tabular-nums text-primary">
                 {data ? data.feesToPot.toFixed(4) : <Skeleton className="h-8 w-24" />}
               </dd>
@@ -103,10 +93,14 @@ function PoolPage() {
           <SwapBox />
           <section aria-labelledby="swaps">
             <h2 id="swaps" className="mb-3 text-lg font-semibold">
-              Latest swaps
+              {t.pool.latest}
             </h2>
             {!data ? (
               <Skeleton className="h-48" />
+            ) : !data.swaps.length ? (
+              <p className="rounded-3xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+                {t.pool.noSwaps}
+              </p>
             ) : (
               <ul className="divide-y divide-border rounded-3xl border border-border bg-card">
                 {data.swaps.map((s) => (
@@ -128,7 +122,7 @@ function PoolPage() {
                       rel="noreferrer"
                       className="flex items-center gap-1 text-right text-primary hover:underline"
                     >
-                      +{s.feeToPot} to pot <ExternalLink className="h-3 w-3" />
+                      {t.pool.toPot(String(s.feeToPot))} <ExternalLink className="h-3 w-3" />
                     </a>
                   </li>
                 ))}
@@ -143,6 +137,7 @@ function PoolPage() {
 
 function SwapBox() {
   const w = useWallet();
+  const { t, errorText } = useI18n();
   const qc = useQueryClient();
   const [amount, setAmount] = useState(config.useMock ? "0.5" : "0.0005");
   const [token, setToken] = useState<"tETH" | "tUSDC">("tETH");
@@ -153,12 +148,12 @@ function SwapBox() {
   async function swap() {
     if (!w.address) return;
     const ok = await w.requestTx({
-      title: "Swap test tokens",
-      description: `Swap ${amount} ${token} for ${token === "tETH" ? "tUSDC" : "tETH"}.`,
+      title: t.pool.txTitle,
+      description: t.pool.txDesc(amount, token, token === "tETH" ? "tUSDC" : "tETH"),
       value: `${amount} ${token}`,
     });
     if (!ok) {
-      toast.error("Transaction rejected", { description: "No swap was made." });
+      toast.error(t.common.txRejected, { description: t.pool.rejectedDesc });
       return;
     }
     setBusy(true);
@@ -166,9 +161,9 @@ function SwapBox() {
       const s = await getApi().swap(w.address, n, token);
       void qc.invalidateQueries({ queryKey: ["pool"] });
       void qc.invalidateQueries({ queryKey: ["pot"] });
-      toast.success("Swap complete", { description: `+${s.feeToPot} test ETH went into the pot.` });
+      toast.success(t.pool.done, { description: t.pool.doneDesc(String(s.feeToPot)) });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Swap failed");
+      toast.error(t.pool.failed, { description: errorText(e) });
     } finally {
       setBusy(false);
     }
@@ -177,14 +172,12 @@ function SwapBox() {
   return (
     <section aria-labelledby="swap" className="rounded-3xl border border-primary/30 bg-card p-5">
       <h2 id="swap" className="text-lg font-semibold">
-        Try a swap
+        {t.pool.swapTitle}
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Make a test trade and watch the pot go up.
-      </p>
+      <p className="mt-1 text-sm text-muted-foreground">{t.pool.swapDesc}</p>
       <div className="mt-4 grid gap-2">
         <label htmlFor="amt" className="text-xs text-muted-foreground">
-          You pay
+          {t.pool.youPay}
         </label>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
           <Input
@@ -194,7 +187,11 @@ function SwapBox() {
             onChange={(e) => setAmount(e.target.value)}
             className="h-12 text-lg"
           />
-          <div className="flex rounded-md border border-input p-1" role="group" aria-label="Token">
+          <div
+            className="flex rounded-md border border-input p-1"
+            role="group"
+            aria-label={t.pool.token}
+          >
             {(["tETH", "tUSDC"] as const).map((t) => (
               <button
                 key={t}
@@ -212,11 +209,11 @@ function SwapBox() {
             className="mt-2 h-12 bg-aurora text-primary-foreground"
             onClick={() => w.setConnectOpen(true)}
           >
-            Connect a wallet to swap
+            {t.pool.connect}
           </Button>
         ) : w.isWrongChain ? (
           <Button variant="destructive" className="mt-2 h-12" onClick={w.switchToSepolia}>
-            Switch to {config.chainName}
+            {t.common.switchTo(config.chainName)}
           </Button>
         ) : (
           <Button
@@ -224,7 +221,7 @@ function SwapBox() {
             disabled={!valid || busy}
             onClick={() => void swap()}
           >
-            {busy ? "Swapping…" : `Swap for ${token === "tETH" ? "tUSDC" : "tETH"}`}
+            {busy ? t.pool.swapping : t.pool.swapFor(token === "tETH" ? "tUSDC" : "tETH")}
           </Button>
         )}
       </div>

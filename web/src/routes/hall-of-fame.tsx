@@ -11,6 +11,7 @@ import { config, shortAddr } from "@/config/contracts";
 import { getApi, type Winner } from "@/lib/api";
 import { useWallet } from "@/lib/wallet";
 import { useEnsName, useWinners } from "@/hooks/use-hookline";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/hall-of-fame")({
   head: () => ({
@@ -35,19 +36,17 @@ export const Route = createFileRoute("/hall-of-fame")({
 
 function HallOfFame() {
   const { data, isLoading } = useWinners();
+  const { t } = useI18n();
   return (
     <>
-      <PageHeader
-        title="Hall of Fame"
-        subtitle={`Everyone who broke the banker. Winners get their own name ending in .${config.ensParent}.`}
-      />
+      <PageHeader title={t.hof.title} subtitle={t.hof.sub(config.ensParent)} />
       <ClaimName />
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         {isLoading ? (
           [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-44 rounded-3xl" />)
         ) : !data?.length ? (
           <p className="rounded-3xl border border-dashed border-border p-8 text-center text-muted-foreground md:col-span-2">
-            No winners yet. The vault has never been opened.
+            {t.hof.none}
           </p>
         ) : (
           data.map((w, i) => <WinnerCard key={w.id} w={w} rank={i + 1} />)
@@ -58,6 +57,7 @@ function HallOfFame() {
 }
 
 function WinnerCard({ w, rank }: { w: Winner; rank: number }) {
+  const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
   const { data: name, isLoading } = useEnsName(w.address);
   return (
@@ -73,18 +73,20 @@ function WinnerCard({ w, rank }: { w: Winner; rank: number }) {
             <p className="truncate font-semibold">{name ?? shortAddr(w.address)}</p>
           )}
           <p className="text-xs text-muted-foreground">
-            {new Date(w.at).toLocaleDateString(undefined, { dateStyle: "medium" })}
+            {new Date(w.at).toLocaleDateString(lang, { dateStyle: "medium" })}
           </p>
         </div>
         <span className="text-sm text-muted-foreground">#{rank}</span>
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-3">
         <div className="rounded-xl bg-secondary/50 p-3">
-          <dt className="text-xs text-muted-foreground">Won</dt>
-          <dd className="font-semibold text-primary">{w.amount.toFixed(4)} test ETH</dd>
+          <dt className="text-xs text-muted-foreground">{t.hof.won}</dt>
+          <dd className="font-semibold text-primary">
+            {w.amount.toFixed(4)} {t.common.testEth}
+          </dd>
         </div>
         <div className="rounded-xl bg-secondary/50 p-3">
-          <dt className="text-xs text-muted-foreground">Attempts it took</dt>
+          <dt className="text-xs text-muted-foreground">{t.hof.attempts}</dt>
           <dd className="font-semibold">{w.attempts}</dd>
         </div>
       </dl>
@@ -93,7 +95,8 @@ function WinnerCard({ w, rank }: { w: Winner; rank: number }) {
         aria-expanded={open}
         className="mt-3 flex w-full items-center justify-between rounded-lg py-2 text-sm text-muted-foreground hover:text-foreground"
       >
-        Winning message <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
+        {t.hof.winningMsg}{" "}
+        <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <blockquote className="animate-pop-in rounded-xl border-l-2 border-primary bg-primary/5 p-3 text-sm">
@@ -106,6 +109,7 @@ function WinnerCard({ w, rank }: { w: Winner; rank: number }) {
 
 function ClaimName() {
   const wallet = useWallet();
+  const { t, errorText } = useI18n();
   const qc = useQueryClient();
   const [label, setLabel] = useState("");
   const [state, setState] = useState<"idle" | "checking" | "free" | "taken" | "claiming" | "done">(
@@ -121,11 +125,11 @@ function ClaimName() {
   async function claim() {
     if (!wallet.address) return;
     const ok = await wallet.requestTx({
-      title: "Claim your name",
-      description: `Register ${label}.${config.ensParent} to your wallet.`,
+      title: t.hof.txTitle,
+      description: t.hof.txDesc(`${label}.${config.ensParent}`),
     });
     if (!ok) {
-      toast.error("Transaction rejected", { description: "Your name was not registered." });
+      toast.error(t.common.txRejected, { description: t.hof.rejectedDesc });
       return;
     }
     setState("claiming");
@@ -135,24 +139,22 @@ function ClaimName() {
       setState("done");
       void qc.invalidateQueries({ queryKey: ["ens"] });
       void qc.invalidateQueries({ queryKey: ["winners"] });
-      toast.success(`${n} is yours`);
+      toast.success(t.hof.yours(n));
     } catch (e) {
       setState("taken");
-      toast.error(e instanceof Error ? e.message : "Couldn't claim the name");
+      toast.error(t.hof.claimFail, { description: errorText(e) });
     }
   }
 
   return (
     <section aria-labelledby="claim" className="rounded-3xl border border-primary/30 bg-card p-5">
       <h2 id="claim" className="flex items-center gap-2 text-lg font-semibold">
-        <BadgeCheck className="h-5 w-5 text-primary" /> Claim your name
+        <BadgeCheck className="h-5 w-5 text-primary" /> {t.hof.claimTitle}
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Broke the banker? Pick the name you'll be remembered by.
-      </p>
+      <p className="mt-1 text-sm text-muted-foreground">{t.hof.claimDesc}</p>
       {state === "done" ? (
         <p className="mt-4 rounded-xl bg-success/15 p-3 font-medium text-success">
-          {claimed} is now yours.
+          {t.hof.nowYours(claimed)}
         </p>
       ) : !wallet.isConnected ? (
         <Button
@@ -160,7 +162,7 @@ function ClaimName() {
           variant="secondary"
           onClick={() => wallet.setConnectOpen(true)}
         >
-          Connect a wallet to claim
+          {t.hof.connect}
         </Button>
       ) : (
         <form
@@ -173,7 +175,7 @@ function ClaimName() {
         >
           <div className="flex h-11 items-center rounded-md border border-input bg-background pr-3 focus-within:ring-2 focus-within:ring-ring">
             <label htmlFor="label" className="sr-only">
-              Name
+              {t.hof.nameLabel}
             </label>
             <Input
               id="label"
@@ -193,22 +195,20 @@ function ClaimName() {
             disabled={!valid || state === "checking" || state === "claiming"}
           >
             {state === "checking"
-              ? "Checking…"
+              ? t.hof.checking
               : state === "claiming"
-                ? "Claiming…"
+                ? t.hof.claiming
                 : state === "free"
-                  ? "Claim it"
-                  : "Check availability"}
+                  ? t.hof.claimIt
+                  : t.hof.check}
           </Button>
           <p className="text-xs sm:col-span-2" aria-live="polite">
             {state === "free" ? (
-              <span className="text-success">Available!</span>
+              <span className="text-success">{t.hof.available}</span>
             ) : state === "taken" ? (
-              <span className="text-destructive">Already taken. Try another.</span>
+              <span className="text-destructive">{t.hof.taken}</span>
             ) : (
-              <span className="text-muted-foreground">
-                3–20 characters: lowercase letters, numbers or dashes.
-              </span>
+              <span className="text-muted-foreground">{t.hof.rule}</span>
             )}
           </p>
         </form>

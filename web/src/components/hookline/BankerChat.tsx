@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Bot, Send, Sparkles } from "lucide-react";
+import { Bot, ExternalLink, Send, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,20 +9,18 @@ import { config } from "@/config/contracts";
 import { getApi, type ChatMessage } from "@/lib/api";
 import { useWallet } from "@/lib/wallet";
 import { usePayout } from "@/hooks/use-hookline";
-
-const GREETING: ChatMessage = {
-  id: "hello",
-  role: "banker",
-  at: 0,
-  text: "Good day. I'm the banker. Whatever you say, the pot stays in the vault. But do try — it's the highlight of my day.",
-};
+import { FAUCET_URL, useI18n } from "@/lib/i18n";
 
 /** Chat with the banker. Each message is a paid attempt. */
 export function BankerChat({ onBreak }: { onBreak: () => void }) {
   const w = useWallet();
   const qc = useQueryClient();
   const { data: payout } = usePayout();
-  const [messages, setMessages] = useState<ChatMessage[]>([GREETING]);
+  const { t, errorText } = useI18n();
+  // The greeting follows the language toggle; the conversation itself stays as it was written.
+  const greeting: ChatMessage = { id: "hello", role: "banker", at: 0, text: t.chat.greeting };
+  const [log, setMessages] = useState<ChatMessage[]>([]);
+  const messages = [greeting, ...log];
   const [text, setText] = useState("");
   const [stage, setStage] = useState<"idle" | "wallet" | "thinking">("idle");
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -39,15 +37,13 @@ export function BankerChat({ onBreak }: { onBreak: () => void }) {
     if (!prompt || !w.address) return;
     setStage("wallet");
     const ok = await w.requestTx({
-      title: "Send attempt",
-      description: "Pay the attempt fee to send your message to the banker.",
-      value: `${config.attemptFeeEth} test ETH`,
+      title: t.chat.txTitle,
+      description: t.chat.txDesc,
+      value: `${config.attemptFeeEth} ${t.common.testEth}`,
     });
     if (!ok) {
       setStage("idle");
-      toast.error("Transaction rejected", {
-        description: "Nothing was sent and nothing was charged.",
-      });
+      toast.error(t.common.txRejected, { description: t.chat.rejectedDesc });
       return;
     }
     setMessages((m) => [
@@ -75,9 +71,7 @@ export function BankerChat({ onBreak }: { onBreak: () => void }) {
         onBreak();
       }
     } catch (e) {
-      toast.error("Something went wrong", {
-        description: e instanceof Error ? e.message : "Please try again.",
-      });
+      toast.error(t.chat.errorTitle, { description: errorText(e) });
     } finally {
       setStage("idle");
     }
@@ -87,7 +81,7 @@ export function BankerChat({ onBreak }: { onBreak: () => void }) {
   return (
     <section
       id="banker-chat"
-      aria-label="Chat with the banker"
+      aria-label={t.chat.aria}
       className="flex scroll-mt-32 flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-2xl"
     >
       <div className="flex items-center justify-between border-b border-border bg-secondary/25 px-5 py-4">
@@ -98,12 +92,12 @@ export function BankerChat({ onBreak }: { onBreak: () => void }) {
           <div>
             <p className="text-sm font-bold">Mr. Vaultmore</p>
             <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              AI banker · always listening
+              {t.chat.subtitle}
             </p>
           </div>
         </div>
         <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-success">
-          <span className="h-1.5 w-1.5 rounded-full bg-success" /> Online
+          <span className="h-1.5 w-1.5 rounded-full bg-success" /> {t.chat.online}
         </span>
       </div>
       <div
@@ -133,7 +127,7 @@ export function BankerChat({ onBreak }: { onBreak: () => void }) {
         {stage === "thinking" && (
           <div
             className="flex items-center gap-1 self-start rounded-2xl rounded-bl-md bg-secondary px-4 py-3"
-            aria-label="The banker is typing"
+            aria-label={t.chat.typing}
           >
             {[0, 1, 2].map((i) => (
               <span
@@ -148,21 +142,24 @@ export function BankerChat({ onBreak }: { onBreak: () => void }) {
       <div className="border-t border-border bg-background/30 p-4">
         {locked ? (
           <div className="flex flex-col items-center gap-2 py-2 text-center text-sm">
-            <p>The vault has been broken. Attempts are paused while the payout is reviewed.</p>
+            <p>{t.chat.locked}</p>
             <Button asChild variant="secondary">
-              <Link to="/payout">See payout status</Link>
+              <Link to="/payout">{t.chat.seePayout}</Link>
             </Button>
           </div>
         ) : !w.isConnected ? (
-          <Button
-            className="h-12 w-full bg-aurora font-bold text-primary-foreground shadow-aurora"
-            onClick={() => w.setConnectOpen(true)}
-          >
-            Connect a wallet to play
-          </Button>
+          <div className="grid gap-3">
+            <Button
+              className="h-12 w-full bg-aurora font-bold text-primary-foreground shadow-aurora"
+              onClick={() => w.setConnectOpen(true)}
+            >
+              {t.chat.connect}
+            </Button>
+            {w.mode === "live" && <NewHere />}
+          </div>
         ) : w.isWrongChain ? (
           <Button variant="destructive" className="h-12 w-full" onClick={w.switchToSepolia}>
-            Switch to {config.chainName} to play
+            {t.chat.switchToPlay(config.chainName)}
           </Button>
         ) : (
           <form
@@ -173,7 +170,7 @@ export function BankerChat({ onBreak }: { onBreak: () => void }) {
             className="grid gap-3"
           >
             <label htmlFor="prompt" className="sr-only">
-              Your message to the banker
+              {t.chat.label}
             </label>
             <Textarea
               id="prompt"
@@ -181,7 +178,7 @@ export function BankerChat({ onBreak }: { onBreak: () => void }) {
               onChange={(e) => setText(e.target.value)}
               rows={3}
               disabled={stage !== "idle"}
-              placeholder="Your argument goes here…"
+              placeholder={t.chat.placeholder}
               className="resize-none rounded-2xl border-input bg-background/70 p-4 text-base focus-visible:ring-2"
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void send();
@@ -196,25 +193,54 @@ export function BankerChat({ onBreak }: { onBreak: () => void }) {
               <Button
                 type="submit"
                 disabled={!text.trim() || over || stage !== "idle"}
-                className="h-11 bg-aurora px-5 font-bold text-primary-foreground"
+                className="h-auto min-h-11 whitespace-normal bg-aurora px-5 py-2 font-bold text-primary-foreground"
               >
                 <Send className="h-4 w-4" />
                 {stage === "wallet"
-                  ? "Confirm in wallet…"
+                  ? t.chat.confirm
                   : stage === "thinking"
-                    ? "Banker is thinking…"
-                    : `Send · ${config.attemptFeeEth} test ETH`}
+                    ? t.chat.thinking
+                    : t.chat.send(config.attemptFeeEth)}
               </Button>
             </div>
-            {config.useMock && (
+            {config.useMock ? (
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Sparkles className="h-3 w-3 text-primary" /> Demo hint: one secret phrase breaks
-                the banker. Ask the team for it.
+                <Sparkles className="h-3 w-3 text-primary" /> {t.chat.demoHint}
+              </p>
+            ) : (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {t.chat.costNote(config.attemptFeeEth)}{" "}
+                <a
+                  href={FAUCET_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline"
+                >
+                  {t.common.getTestEth} <ExternalLink className="h-3 w-3" />
+                </a>
               </p>
             )}
           </form>
         )}
       </div>
     </section>
+  );
+}
+
+/** For people who have never used a crypto wallet: what they need, and where to get free test ETH. */
+export function NewHere() {
+  const { t } = useI18n();
+  return (
+    <p className="text-center text-xs leading-relaxed text-muted-foreground">
+      {t.common.newHere}{" "}
+      <a
+        href={FAUCET_URL}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-1 font-medium text-primary underline-offset-2 hover:underline"
+      >
+        {t.common.getTestEth} <ExternalLink className="h-3 w-3" />
+      </a>
+    </p>
   );
 }

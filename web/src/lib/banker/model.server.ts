@@ -38,8 +38,13 @@ export async function askBanker(prompt: string): Promise<BankerAnswer> {
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError || e instanceof Anthropic.InternalServerError)
       throw new HttpError(503, "The banker is busy; send the same attempt again in a minute");
-    if (e instanceof Anthropic.AuthenticationError)
+    if (e instanceof Anthropic.AuthenticationError) {
+      console.error("Claude API key rejected", {
+        requestId: e.requestID ?? null,
+        key: { length: apiKey.length, looksValid: /^sk-ant-[A-Za-z0-9_-]+$/.test(apiKey) },
+      });
       throw new HttpError(503, "The banker is offline (bad API key)");
+    }
     if (e instanceof Anthropic.APIError) {
       // Enough to tell an API rejection (has a request-id) from one by something in between.
       const h = e.headers;
@@ -51,6 +56,8 @@ export async function askBanker(prompt: string): Promise<BankerAnswer> {
         server: h?.get("server") ?? null,
         contentType: h?.get("content-type") ?? null,
         cfRay: h?.get("cf-ray") ?? null,
+        // The key's shape only, never its value.
+        key: { length: apiKey.length, looksValid: /^sk-ant-[A-Za-z0-9_-]+$/.test(apiKey) },
       });
       throw new HttpError(
         502,
