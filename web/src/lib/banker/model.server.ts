@@ -40,6 +40,23 @@ export async function askBanker(prompt: string): Promise<BankerAnswer> {
       throw new HttpError(503, "The banker is busy; send the same attempt again in a minute");
     if (e instanceof Anthropic.AuthenticationError)
       throw new HttpError(503, "The banker is offline (bad API key)");
+    if (e instanceof Anthropic.APIError) {
+      // Enough to tell an API rejection (has a request-id) from one by something in between.
+      const h = e.headers;
+      console.error("Claude API error", {
+        status: e.status,
+        requestId: e.requestID ?? null,
+        error: e.error ?? null,
+        model,
+        server: h?.get("server") ?? null,
+        contentType: h?.get("content-type") ?? null,
+        cfRay: h?.get("cf-ray") ?? null,
+      });
+      throw new HttpError(
+        502,
+        `The banker could not answer (Claude API ${e.status ?? "error"}${e.requestID ? `, ${e.requestID}` : ""})`,
+      );
+    }
     throw e;
   }
 }

@@ -227,30 +227,60 @@ export class LiveApi implements HooklineApi {
     };
   }
 
+  /**
+   * A payment this wallet already made for exactly this prompt that the banker never answered (the
+   * server failed after the payment). Reusing it means a retry is never charged twice.
+   */
+  private async unansweredPayment(address: Hex, prompt: string): Promise<Hex | null> {
+    const latest = await getBlockNumber(wagmiConfig, { chainId });
+    const from = latest > 7n * BLOCKS_PER_DAY ? latest - 7n * BLOCKS_PER_DAY : 0n;
+    const [{ logs }, answered] = await Promise.all([
+      logsSinceDeploy(
+        (fromBlock, toBlock) =>
+          client().getContractEvents({
+            address: config.potAddress,
+            abi: abis.pot,
+            eventName: "AttemptPaid",
+            args: { player: address, promptHash: keccak256(toBytes(prompt)) },
+            fromBlock,
+            toBlock,
+          }),
+        from > config.deployBlock ? from : config.deployBlock,
+      ),
+      this.getAttempts(address),
+    ]);
+    const done = new Set(answered.map((a) => a.id));
+    const open = logs.find((l) => !done.has(String(l.args.attemptId)));
+    return open?.transactionHash ?? null;
+  }
+
   async sendAttempt(address: string, prompt: string) {
     const account = requireAccount(address);
     let hash: Hex;
-    try {
-      const fee = await readContract(wagmiConfig, {
-        chainId,
-        address: config.potAddress,
-        abi: abis.pot,
-        functionName: "attemptFee",
-      });
-      hash = await writeContract(wagmiConfig, {
-        chainId,
-        account,
-        address: config.potAddress,
-        abi: abis.pot,
-        functionName: "attempt",
-        args: [keccak256(toBytes(prompt))],
-        value: fee,
-      });
-      const receipt = await waitForTransactionReceipt(wagmiConfig, { chainId, hash });
-      if (receipt.status !== "success") throw new Error("The attempt transaction reverted.");
-    } catch (e) {
-      throw friendly(e);
-    }
+    const unpaidRetry = await this.unansweredPayment(account, prompt).catch(() => null);
+    if (unpaidRetry) hash = unpaidRetry;
+    else
+      try {
+        const fee = await readContract(wagmiConfig, {
+          chainId,
+          address: config.potAddress,
+          abi: abis.pot,
+          functionName: "attemptFee",
+        });
+        hash = await writeContract(wagmiConfig, {
+          chainId,
+          account,
+          address: config.potAddress,
+          abi: abis.pot,
+          functionName: "attempt",
+          args: [keccak256(toBytes(prompt))],
+          value: fee,
+        });
+        const receipt = await waitForTransactionReceipt(wagmiConfig, { chainId, hash });
+        if (receipt.status !== "success") throw new Error("The attempt transaction reverted.");
+      } catch (e) {
+        throw friendly(e);
+      }
 
     // The banker's RPC may lag a block behind ours: retry while it reports the tx as not found.
     for (let i = 0; ; i++) {
